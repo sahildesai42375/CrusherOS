@@ -31,6 +31,7 @@ from reportlab.platypus import (
 import qrcode
 from qrcode.image.svg import SvgPathImage
 from flask_sqlalchemy import SQLAlchemy
+from flask_migrate import Migrate
 from flask_login import (
     LoginManager, UserMixin, login_user,
     logout_user, login_required, current_user
@@ -72,7 +73,10 @@ if not SECRET_KEY:
 
 app.config["SECRET_KEY"] = SECRET_KEY
 
-app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///crusheros.db"
+app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
+    "DATABASE_URL",
+    "sqlite:///crusheros.db"
+)
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 app.config["SESSION_COOKIE_HTTPONLY"] = True
@@ -88,6 +92,7 @@ os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
 
 db = SQLAlchemy(app)
+migrate = Migrate(app, db)
 
 from sqlalchemy import event
 
