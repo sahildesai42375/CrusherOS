@@ -31,6 +31,7 @@ from reportlab.platypus import (
 import qrcode
 from qrcode.image.svg import SvgPathImage
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy.exc import IntegrityError
 from flask_migrate import Migrate
 from flask_login import (
     LoginManager, UserMixin, login_user,
@@ -965,25 +966,43 @@ def register():
             flash("Email already registered.", "error")
             return redirect(url_for("register"))
 
-        company = Company(
-            name=company_name,
-            plant_type=plant_type
-        )
+        try:
+            company = Company(
+                name=company_name,
+                plant_type=plant_type
+            )
 
-        db.session.add(company)
-        db.session.flush()
+            db.session.add(company)
+            db.session.flush()
 
-        user = User(
-            full_name=full_name,
-            email=email,
-            company_id=company.id,
-            role="owner"
-        )
+            user = User(
+                full_name=full_name,
+                email=email,
+                company_id=company.id,
+                role="owner"
+            )
 
-        user.set_password(password)
+            user.set_password(password)
 
-        db.session.add(user)
-        db.session.commit()
+            db.session.add(user)
+            db.session.commit()
+
+        except IntegrityError:
+            db.session.rollback()
+            flash(
+                "This email may already be registered. Please check and try again.",
+                "error"
+            )
+            return redirect(url_for("register"))
+
+        except Exception:
+            db.session.rollback()
+            app.logger.exception("Company registration failed.")
+            flash(
+                "Registration could not be completed. Please try again.",
+                "error"
+            )
+            return redirect(url_for("register"))
 
         login_user(user)
 
