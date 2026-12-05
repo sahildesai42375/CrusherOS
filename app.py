@@ -96,16 +96,20 @@ migrate = Migrate(app, db)
 
 from sqlalchemy import event
 
+
 def enable_sqlite_foreign_keys(dbapi_connection, connection_record):
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.close()
 
+
 with app.app_context():
-    event.listen(
-        db.engine,
-        "connect",
-        enable_sqlite_foreign_keys
+    if db.engine.dialect.name == "sqlite":
+        event.listen(
+            db.engine,
+            "connect",
+            enable_sqlite_foreign_keys
+       
     )
 
 csrf = CSRFProtect(app)
