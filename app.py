@@ -3943,17 +3943,35 @@ def add_staff():
             flash("This email is already registered.", "error")
             return redirect(url_for("add_staff"))
 
-        staff = User(
-            full_name=full_name,
-            email=email,
-            company_id=current_user.company_id,
-            role=role
-        )
+        try:
+            staff = User(
+                full_name=full_name,
+                email=email,
+                company_id=current_user.company_id,
+                role=role
+            )
 
-        staff.set_password(password)
+            staff.set_password(password)
 
-        db.session.add(staff)
-        db.session.commit()
+            db.session.add(staff)
+            db.session.commit()
+
+        except IntegrityError:
+            db.session.rollback()
+            flash(
+                "This email is already registered. Please use another email.",
+                "error"
+            )
+            return redirect(url_for("add_staff"))
+
+        except Exception:
+            db.session.rollback()
+            app.logger.exception("Staff account creation failed.")
+            flash(
+                "Staff account could not be created. Please try again.",
+                "error"
+            )
+            return redirect(url_for("add_staff"))
 
         flash("Staff account created successfully.", "success")
         return redirect(url_for("staff_management"))
