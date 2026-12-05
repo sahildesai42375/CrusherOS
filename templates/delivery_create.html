@@ -1,0 +1,117 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Create Delivery | CrusherOS</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    padding: 30px 15px;
+    background: #101419;
+    color: #f3f4f6;
+    font-family: Arial, sans-serif;
+}
+
+.container {
+    max-width: 650px;
+    margin: 30px auto;
+    background: #1b222b;
+    padding: 28px;
+    border-radius: 14px;
+    border: 1px solid #303944;
+}
+
+h1 { color: #f59e0b; }
+
+.info {
+    background: #252e39;
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 22px;
+    line-height: 1.8;
+}
+
+label {
+    display: block;
+    margin: 17px 0 8px;
+    color: #d1d5db;
+}
+
+input {
+    width: 100%;
+    padding: 13px;
+    background: #101419;
+    color: white;
+    border: 1px solid #46515e;
+    border-radius: 7px;
+    font-size: 15px;
+}
+
+button {
+    width: 100%;
+    padding: 14px;
+    margin-top: 25px;
+    background: #f59e0b;
+    color: #101419;
+    border: none;
+    border-radius: 7px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.back {
+    display: inline-block;
+    margin-top: 20px;
+    color: #f59e0b;
+    text-decoration: none;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+    <h1>🚚 Create Delivery</h1>
+    <p>CrusherOS — Delivery Management</p>
+
+    <div class="info">
+        <strong>Weighbridge Slip:</strong> #{{ record.id }}<br>
+        <strong>Vehicle:</strong> {{ record.vehicle_number }}<br>
+        <strong>Party:</strong> {{ record.party_name }}<br>
+        <strong>Material:</strong> {{ record.material }}<br>
+        <strong>Net Weight:</strong> {{ record.net_weight }} KG
+    </div>
+
+    <form method="POST">
+
+        <input type="hidden" name="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <label>Delivery Destination</label>
+        <input type="text" name="destination"
+               placeholder="Enter delivery address" required>
+
+        <label>Receiver Name</label>
+        <input type="text" name="receiver_name"
+               placeholder="Enter receiver name" required>
+
+        <label>Receiver Phone</label>
+        <input type="tel" name="receiver_phone"
+               placeholder="Enter receiver phone" required>
+
+        <button type="submit">GENERATE DELIVERY OTP</button>
+
+    </form>
+
+    <a class="back" href="{{ url_for('weighbridge') }}">
+        ← Back to Weighbridge
+    </a>
+
+</div>
+</body>
+</html>

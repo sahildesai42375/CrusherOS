@@ -1,0 +1,536 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CrusherOS | Dashboard</title>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+--bg:#101419;--panel:#1b222b;--orange:#f59e0b;
+--text:#f3f4f6;--muted:#9ca3af;--border:#303945;
+}
+body{background:var(--bg);color:var(--text);font-family:Arial,sans-serif}
+.sidebar{
+position:fixed;top:0;left:0;width:245px;height:100vh;
+background:#151b22;border-right:1px solid var(--border);
+padding:25px 16px;overflow-y:auto
+}
+.logo{color:var(--orange);font-size:27px;font-weight:bold}
+.logo-sub{color:var(--muted);font-size:10px;letter-spacing:1.5px;margin:5px 0 30px}
+.nav-title{color:#718096;font-size:11px;margin:20px 10px 10px;text-transform:uppercase;letter-spacing:1px}
+.nav-link{display:block;color:#cbd5e1;text-decoration:none;padding:12px;border-radius:8px;margin-bottom:5px;font-size:14px}
+.nav-link:hover,.nav-link.active{background:#2b3038;color:var(--orange)}
+.main{margin-left:245px;padding:25px}
+.topbar{
+display:flex;justify-content:space-between;align-items:center;gap:15px;
+flex-wrap:wrap;background:var(--panel);border:1px solid var(--border);
+border-radius:12px;padding:17px 20px;margin-bottom:25px
+}
+.topbar h2{font-size:20px}
+.user-area{display:flex;align-items:center;gap:15px;flex-wrap:wrap}
+.online{color:#22c55e;font-size:12px}
+.logout-btn{background:#303945;color:white;border:1px solid #475569;padding:9px 15px;border-radius:7px;cursor:pointer}
+.logout-btn:hover{background:#dc2626}
+.welcome{margin-bottom:25px}
+.welcome h1{font-size:27px;margin-bottom:9px}
+.welcome h1 span{color:var(--orange)}
+.welcome p{color:var(--muted);font-size:14px}
+.section-title{font-size:19px;margin:28px 0 16px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px}
+.stat-card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:22px;min-width:0}
+.stat-card small{color:var(--muted);display:block;margin-bottom:13px}
+.stat-card h2{color:var(--orange);font-size:25px;overflow-wrap:anywhere}
+.stat-card p{color:var(--muted);font-size:12px;margin-top:8px}
+.profit-card{border-color:#16a34a}
+.profit-card h2{color:#22c55e}
+.expense-card h2{color:#fb923c}
+.quick-actions{
+display:grid;
+grid-template-columns:repeat(3,minmax(0,1fr));
+gap:15px;
+margin-bottom:25px;
+}
+
+.action-btn{
+display:block;
+background:#1b222b;
+border:1px solid #303945;
+border-radius:10px;
+padding:18px;
+text-decoration:none;
+color:#f3f4f6;
+font-size:14px;
+font-weight:bold;
+transition:.2s;
+}
+
+.action-btn:hover{
+border-color:#f59e0b;
+color:#f59e0b;
+transform:translateY(-2px);
+}
+
+.action-btn span{
+display:block;
+font-size:25px;
+margin-bottom:10px;
+}
+
+@media(max-width:750px){
+.quick-actions{grid-template-columns:1fr;}
+}
+.modules{display:grid;
+
+grid-template-columns:repeat(3,minmax(0,1fr));gap:17px}
+.module-card{display:block;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:22px;text-decoration:none;color:var(--text);transition:.2s;min-height:145px}
+.module-card:hover{border-color:var(--orange);transform:translateY(-3px)}
+.module-icon{font-size:28px;margin-bottom:15px}
+.module-card h3{font-size:16px;margin-bottom:9px}
+.module-card p{color:var(--muted);font-size:12px;line-height:1.6}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px;margin-top:20px;overflow-x:auto}
+.panel h3{margin-bottom:15px;font-size:17px}
+table{width:100%;border-collapse:collapse;min-width:450px}
+th,td{padding:13px 10px;border-bottom:1px solid var(--border);text-align:left;font-size:13px}
+th{color:var(--muted)}
+.warning{color:#fbbf24;font-weight:bold}
+.safe{color:#22c55e;font-weight:bold}
+.empty{color:var(--muted);padding:15px 0;font-size:13px}
+.quick-link{display:inline-block;margin-top:15px;color:var(--orange);text-decoration:none;font-size:13px}
+.activity-grid{display:grid;grid-template-columns:1fr;gap:5px}
+.activity-type{color:var(--orange);font-size:12px;margin-bottom:12px}
+.footer{text-align:center;color:#718096;font-size:12px;padding:30px 0 10px}
+@media(max-width:1050px){.modules,.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:750px){
+.sidebar{position:relative;width:100%;height:auto;padding:18px}
+.logo-sub{margin-bottom:15px}
+.main{margin-left:0;padding:15px}
+.stats,.modules{grid-template-columns:1fr}
+}
+@media(max-width:480px){.welcome h1{font-size:23px}}
+</style>
+</head>
+
+<body>
+
+
+<aside class="sidebar">
+    <div class="logo">CrusherOS</div>
+    <div class="logo-sub">INTELLIGENT PLANT MANAGEMENT</div>
+
+    <nav>
+        
+<nav>
+    <div class="nav-title">Main Menu</div>
+
+    <a href="{{ url_for('dashboard') }}" class="nav-link active">🏠 Dashboard</a>
+
+    {% if has_permission('weighbridge') %}
+    <a href="{{ url_for('weighbridge') }}" class="nav-link">⚖️ Weighbridge</a>
+    {% endif %}
+
+    {% if has_permission('vehicles') %}
+    <a href="{{ url_for('vehicles') }}" class="nav-link">🚛 Vehicle Management</a>
+    {% endif %}
+
+    {% if has_permission('billing') %}
+    <a href="{{ url_for('billing') }}" class="nav-link">🧾 Billing & Challan</a>
+    {% endif %}
+
+    <div class="nav-title">Operations</div>
+
+    {% if has_permission('inventory') %}
+    <a href="{{ url_for('inventory') }}" class="nav-link">📦 Inventory</a>
+    <a href="{{ url_for('notifications') }}" class="nav-link">
+        🔔 Notifications
+        {% if notification_count is defined and notification_count > 0 %}
+        <span style="background:#ef4444;color:white;padding:3px 8px;border-radius:20px;font-size:11px;margin-left:5px;">
+            {{ notification_count }}
+        </span>
+        {% endif %}
+    </a>
+    {% endif %}
+
+    {% if has_permission('parties') %}
+    <a href="{{ url_for('parties') }}" class="nav-link">👥 Party Management</a>
+    {% endif %}
+
+    {% if has_permission('gate_exits') %}
+    <a href="{{ url_for('gate_exits') }}" class="nav-link">🚦 Gate Exit Management</a>
+    {% endif %}
+
+    <div class="nav-title">Finance & Reports</div>
+
+    {% if has_permission('reports') %}
+    <a href="{{ url_for('reports') }}" class="nav-link">📊 Reports & Analytics</a>
+    {% endif %}
+
+    {% if has_permission('billing') %}
+    <a href="{{ url_for('billing_management') }}" class="nav-link">💰 Billing Management</a>
+    {% endif %}
+
+    {% if has_action_permission('expense_view') %}
+    <a href="{{ url_for('expense_management') }}" class="nav-link">💸 Expense Management</a>
+    {% endif %}
+
+    {% if has_permission('staff') %}
+    <div class="nav-title">Administration</div>
+    <a href="{{ url_for('staff_management') }}" class="nav-link">
+        👨‍💼 Staff Management
+    </a>
+    {% endif %}
+</nav>
+
+</aside>
+
+<main class="main">
+
+<header class="topbar">
+<h2>Dashboard Overview</h2>
+<div class="user-area">
+<span class="online">● System Online</span>
+<span>{{ current_user.full_name }}</span>
+<form method="POST" action="{{ url_for('logout') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button class="logout-btn" type="submit">Logout</button>
+</form>
+</div>
+</header>
+
+<section class="welcome">
+<h1>Welcome to <span>CrusherOS</span></h1>
+<p>{{ company.name }} | {{ company.plant_type }}</p>
+</section>
+
+<h2 class="section-title">Quick Actions</h2>
+
+
+<section class="quick-actions">
+
+{% if has_permission('weighbridge') %}
+<a href="{{ url_for('weighbridge') }}" class="action-btn">
+    <span>⚖️</span>
+    Add New Weighment
+</a>
+{% endif %}
+
+{% if has_permission('billing') %}
+<a href="{{ url_for('billing') }}" class="action-btn">
+    <span>🧾</span>
+    Create Invoice
+</a>
+{% endif %}
+
+{% if has_action_permission('expense_add') %}
+<a href="{{ url_for('expense_management') }}" class="action-btn">
+    <span>💸</span>
+    Add Expense
+</a>
+{% endif %}
+
+{% if has_permission('parties') %}
+<a href="{{ url_for('parties') }}" class="action-btn">
+    <span>👥</span>
+    Manage Parties
+</a>
+{% endif %}
+
+{% if has_permission('reports') %}
+<a href="{{ url_for('reports') }}" class="action-btn">
+    <span>📊</span>
+    View Reports
+</a>
+{% endif %}
+
+</section>
+
+{% if has_permission('inventory') %}
+<h2 class="section-title">Today's Business Overview</h2>
+
+
+{% if has_permission('weighbridge') or has_permission('billing') or has_permission('parties') or has_permission('inventory') or has_permission('gate_exits') %}
+<h2 class="section-title">Today's Business Overview</h2>
+<section class="stats">
+
+{% if has_permission('weighbridge') %}
+<div class="stat-card"><small>Today's Total Trips</small><h2>{{ total_trips }}</h2><p>Recorded weighment trips</p></div>
+<div class="stat-card"><small>Today's Total Weight</small><h2>{{ "%.2f"|format(total_weight / 1000) }} MT</h2><p>Total net material weight</p></div>
+{% endif %}
+
+{% if has_permission('billing') %}
+<div class="stat-card"><small>Today's Sales</small><h2>₹{{ "%.2f"|format(today_sales) }}</h2><p>Invoice grand total</p></div>
+{% endif %}
+
+{% if has_permission('billing') or has_permission('parties') %}
+<div class="stat-card"><small>Today's Collections</small><h2>₹{{ "%.2f"|format(today_collections) }}</h2><p>Payments recorded today</p></div>
+{% endif %}
+
+{% if has_permission('parties') %}
+<div class="stat-card"><small>Total Outstanding</small><h2>₹{{ "%.2f"|format(total_outstanding) }}</h2><p>Current all-time party balance</p></div>
+{% endif %}
+
+{% if has_permission('inventory') %}
+<div class="stat-card"><small>Total Available Stock</small><h2>{{ "%.2f"|format(total_stock) }} MT</h2><p>Across all registered materials</p></div>
+{% endif %}
+
+{% if has_permission('gate_exits') %}
+<div class="stat-card"><small>Pending Gate Exits</small><h2>{{ pending_gate_exits }}</h2><p>Vehicles awaiting authorized exit</p></div>
+<div class="stat-card"><small>Total Exited Vehicles</small><h2>{{ total_exited_vehicles }}</h2><p>All-time authorized exits</p></div>
+{% endif %}
+
+</section>
+{% endif %}
+
+{% if has_permission('billing') or has_action_permission('expense_view') %}
+<h2 class="section-title">Business Intelligence</h2>
+<section class="stats">
+
+{% if has_permission('billing') %}
+<div class="stat-card"><small>Total Revenue</small><h2>₹{{ "%.2f"|format(total_revenue) }}</h2><p>All-time invoice grand totals</p></div>
+{% endif %}
+
+{% if has_action_permission('expense_view') %}
+<div class="stat-card expense-card"><small>Total Expenses</small><h2>₹{{ "%.2f"|format(total_expenses) }}</h2><p>All recorded plant expenses</p></div>
+{% endif %}
+
+{% if has_permission('billing') and has_action_permission('expense_view') %}
+<div class="stat-card profit-card"><small>Estimated Net Profit</small><h2>₹{{ "%.2f"|format(estimated_net_profit) }}</h2><p>Revenue minus recorded expenses</p></div>
+{% endif %}
+
+</section>
+{% endif %}
+
+
+
+<h2 class="section-title">🔔 Inventory Alerts</h2>
+
+<section class="panel">
+
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px">
+        <h3 style="margin:0">Low Stock Notifications</h3>
+
+        <span style="background:#7f1d1d;color:#fecaca;padding:7px 12px;border-radius:20px;font-size:12px;font-weight:bold">
+            {{ low_stock_rows|length }} ALERTS
+        </span>
+    </div>
+
+    {% if low_stock_rows %}
+
+    <div style="background:#3b1d1d;border:1px solid #991b1b;border-radius:9px;padding:14px;margin-bottom:18px;color:#fecaca;font-size:13px">
+        ⚠️ Attention: Some materials have reached or fallen below their minimum stock levels. Please arrange replenishment.
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Material</th>
+                <th>Available Stock</th>
+                <th>Minimum Stock</th>
+                <th>Shortage</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+
+        <tbody>
+        {% for row in low_stock_rows %}
+            <tr>
+                <td>{{ row.material.material_name }}</td>
+
+                <td class="warning">
+                    {{ "%.2f"|format(row.available_stock) }} MT
+                </td>
+
+                <td>
+                    {{ "%.2f"|format(row.min_stock_mt) }} MT
+                </td>
+
+                <td style="color:#fca5a5">
+                    {{ "%.2f"|format(row.min_stock_mt - row.available_stock) }} MT
+                </td>
+
+                <td class="warning">⚠ LOW STOCK</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+
+    {% else %}
+
+    <div style="background:#123323;border:1px solid #166534;border-radius:9px;padding:17px;color:#86efac;font-size:13px">
+        ✓ All materials are currently above their minimum stock levels. No inventory alerts.
+    </div>
+
+    {% endif %}
+
+    <a class="quick-link" href="{{ url_for('inventory') }}">
+        Manage Inventory →
+    </a>
+
+</section>
+{% endif %}
+
+<!-- PHASE 21: RECENT WEIGHMENTS -->
+{% if has_permission('weighbridge') %}
+<h2 class="section-title">Recent Weighment Records</h2>
+<section class="panel">
+<h3>Latest 5 Weighments</h3>
+{% if recent_weighments %}
+<table>
+<thead><tr><th>Record ID</th><th>Vehicle</th><th>Net Weight</th><th>Date</th></tr></thead>
+<tbody>
+{% for item in recent_weighments %}
+<tr>
+<td>#{{ item.id }}</td>
+<td>{{ item.vehicle_number|default("N/A", true) }}</td>
+<td>{{ "%.2f"|format(item.net_weight|default(0, true)) }} kg</td>
+<td>{{ item.created_at.strftime("%d-%m-%Y") if item.created_at else "N/A" }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<p class="empty">No weighment records available yet.</p>
+{% endif %}
+<a class="quick-link" href="{{ url_for('weighbridge') }}">Open Weighbridge →</a>
+{% endif %}
+</section>
+
+<!-- PHASE 21: RECENT INVOICES -->
+<h2 class="section-title">Recent Invoices</h2>
+<section class="panel">
+<h3>Latest 5 Invoices</h3>
+{% if recent_bills %}
+<table>
+<thead><tr><th>Invoice</th><th>Party</th><th>Amount</th><th>Date</th></tr></thead>
+<tbody>
+{% for bill in recent_bills %}
+<tr>
+<td>{{ bill.invoice_number|default("N/A", true) }}</td>
+<td>{{ bill.party_name|default("N/A", true) }}</td>
+<td>₹{{ "%.2f"|format(bill.grand_total|default(0, true)) }}</td>
+<td>{{ bill.created_at.strftime("%d-%m-%Y") if bill.created_at else "N/A" }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<p class="empty">No invoices available yet.</p>
+{% endif %}
+<a class="quick-link" href="{{ url_for('billing') }}">Open Billing →</a>
+</section>
+
+<!-- PHASE 21: RECENT EXPENSES -->
+{% if has_action_permission('expense_view') %}
+<h2 class="section-title">Recent Expenses</h2>
+<section class="panel">
+<h3>Latest 5 Expenses</h3>
+{% if recent_expenses %}
+<table>
+<thead><tr><th>Category</th><th>Description</th><th>Amount</th><th>Date</th></tr></thead>
+<tbody>
+{% for expense in recent_expenses %}
+<tr>
+<td>{{ expense.category|default("N/A", true) }}</td>
+<td>{{ expense.description|default("N/A", true) }}</td>
+<td>₹{{ "%.2f"|format(expense.amount|default(0, true)) }}</td>
+<td>{{ expense.expense_date.strftime("%d-%m-%Y") if expense.expense_date else "N/A" }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<p class="empty">No expense records available yet.</p>
+{% endif %}
+<a class="quick-link" href="{{ url_for('expense_management') }}">Open Expenses →</a>
+{% endif %}
+</section>
+
+
+<h2 class="section-title">Plant Management Modules</h2>
+
+<section class="modules">
+
+{% if has_permission('weighbridge') %}
+<a href="{{ url_for('weighbridge') }}" class="module-card">
+    <div class="module-icon">⚖️</div>
+    <h3>Weighbridge</h3>
+    <p>Record vehicle weights, material details and digital slips.</p>
+</a>
+{% endif %}
+
+{% if has_permission('vehicles') %}
+<a href="{{ url_for('vehicles') }}" class="module-card">
+    <div class="module-icon">🚛</div>
+    <h3>Vehicle Management</h3>
+    <p>Register vehicles, manage owners and view trip history.</p>
+</a>
+{% endif %}
+
+{% if has_permission('billing') %}
+<a href="{{ url_for('billing') }}" class="module-card">
+    <div class="module-icon">🧾</div>
+    <h3>Billing & Challan</h3>
+    <p>Generate invoices and delivery challans.</p>
+</a>
+{% endif %}
+
+{% if has_permission('inventory') %}
+<a href="{{ url_for('inventory') }}" class="module-card">
+    <div class="module-icon">📦</div>
+    <h3>Inventory Management</h3>
+    <p>Manage material stock, sizes and inventory movements.</p>
+</a>
+{% endif %}
+
+{% if has_permission('parties') %}
+<a href="{{ url_for('parties') }}" class="module-card">
+    <div class="module-icon">👥</div>
+    <h3>Party Management</h3>
+    <p>Manage customers, credit limits and account details.</p>
+</a>
+{% endif %}
+
+{% if has_permission('gate_exits') %}
+<a href="{{ url_for('gate_exits') }}" class="module-card">
+    <div class="module-icon">🚦</div>
+    <h3>Gate Exit Management</h3>
+    <p>Review pending vehicles and authorized gate exit history.</p>
+</a>
+{% endif %}
+
+{% if has_permission('reports') %}
+<a href="{{ url_for('reports') }}" class="module-card">
+    <div class="module-icon">📊</div>
+    <h3>Reports & Analytics</h3>
+    <p>View business reports, daily production and sales.</p>
+</a>
+{% endif %}
+
+{% if has_action_permission('expense_view') %}
+<a href="{{ url_for('expense_management') }}" class="module-card">
+    <div class="module-icon">💸</div>
+    <h3>Expense Management</h3>
+    <p>Record plant expenses and track spending.</p>
+</a>
+{% endif %}
+
+{% if has_permission('staff') %}
+<a href="{{ url_for('staff_management') }}" class="module-card">
+    <div class="module-icon">👨‍💼</div>
+    <h3>Staff Management</h3>
+    <p>Manage staff accounts and assigned roles.</p>
+</a>
+{% endif %}
+
+</section>
+
+
+<footer class="footer">
+CrusherOS © 2026 | Intelligent Plant Management System
+</footer>
+
+</main>
+</body>
+</html>

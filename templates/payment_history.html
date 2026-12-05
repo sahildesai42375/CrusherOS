@@ -1,0 +1,152 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Payment History | CrusherOS</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    padding: 25px;
+    background: #101419;
+    color: #f3f4f6;
+    font-family: Arial, sans-serif;
+}
+
+.container {
+    max-width: 1250px;
+    margin: auto;
+}
+
+h1 { color: #f59e0b; }
+
+.card {
+    background: #1b222b;
+    border: 1px solid #303944;
+    border-radius: 12px;
+    padding: 22px;
+    margin: 20px 0;
+}
+
+.table-wrap {
+    overflow-x: auto;
+    background: #1b222b;
+    border: 1px solid #303944;
+    border-radius: 12px;
+}
+
+table {
+    width: 100%;
+    min-width: 850px;
+    border-collapse: collapse;
+}
+
+th, td {
+    padding: 14px;
+    border-bottom: 1px solid #303944;
+    text-align: left;
+}
+
+th { color: #f59e0b; }
+
+.muted { color: #9ca3af; }
+
+.amount {
+    color: #86efac;
+    font-weight: bold;
+}
+
+.action {
+    display: inline-block;
+    padding: 10px 15px;
+    background: #f59e0b;
+    color: #101419;
+    border-radius: 6px;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+@media(max-width:600px) {
+    body { padding: 15px; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>💰 Payment History</h1>
+
+    <p class="muted">
+        CrusherOS — Intelligent Plant Management System
+    </p>
+
+    <p>
+        <a class="action" href="{{ url_for('billing_management') }}">
+            ← Back to Billing
+        </a>
+    </p>
+
+    <div class="card">
+        <h2>Total Payments Recorded</h2>
+        <h1>₹{{ "%.2f"|format(total_payments) }}</h1>
+        <p class="muted">Number of transactions: {{ payment_count }}</p>
+    </div>
+
+    <h2>Transaction Records</h2>
+
+    <div class="table-wrap">
+    <table>
+
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Invoice</th>
+                <th>Amount</th>
+                <th>Method</th>
+                <th>Reference</th>
+                <th>Notes</th>
+            </tr>
+        </thead>
+
+        <tbody>
+
+        {% for item in payments %}
+            <tr>
+                <td>{{ item.created_at.strftime('%d-%m-%Y %I:%M %p') }}</td>
+
+                <td>{{ item.invoice_number }}</td>
+
+                <td class="amount">
+                    ₹{{ "%.2f"|format(item.amount) }}
+                </td>
+
+                <td>{{ item.payment_method }}</td>
+
+                <td>{{ item.reference_number or "-" }}</td>
+
+                <td>{{ item.notes or "-" }}</td>
+            </tr>
+
+        {% else %}
+            <tr>
+                <td colspan="6" class="muted">
+                    No payment transactions found.
+                </td>
+            </tr>
+        {% endfor %}
+
+        </tbody>
+
+    </table>
+    </div>
+
+</div>
+
+</body>
+</html>

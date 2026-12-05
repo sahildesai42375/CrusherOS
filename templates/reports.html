@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CrusherOS | Reports & Analytics</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#101419;color:#f3f4f6;font-family:Arial,sans-serif;padding:28px}
+.wrap{max-width:1250px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+h1{font-size:27px;color:#f59e0b;margin-bottom:6px}
+.sub{color:#9ca3af;font-size:13px}
+a{color:#fbbf24;text-decoration:none}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.btn{border:0;border-radius:8px;padding:10px 15px;background:#f59e0b;color:#111827;font-weight:bold;cursor:pointer;text-decoration:none}
+.btn.secondary{background:#29313b;color:#f3f4f6}
+.panel{background:#1b222b;border:1px solid #303945;border-radius:12px;padding:18px;margin-bottom:20px}
+.filters{display:flex;align-items:end;gap:14px;flex-wrap:wrap}
+.field{display:flex;flex-direction:column;gap:7px}
+label{font-size:12px;color:#aeb7c2}
+input{background:#101419;color:#fff;border:1px solid #3b4654;border-radius:7px;padding:10px;min-width:165px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:14px;margin-bottom:20px}
+.stat{background:#1b222b;border:1px solid #303945;border-radius:12px;padding:17px}
+.stat .name{font-size:12px;color:#9ca3af;margin-bottom:10px}
+.stat .value{font-size:24px;font-weight:bold;color:#f59e0b;overflow-wrap:anywhere}
+.stat .hint{font-size:11px;color:#8994a2;margin-top:7px}
+h2{font-size:17px;margin-bottom:14px;color:#f3f4f6}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:650px}
+th,td{padding:11px 10px;border-bottom:1px solid #303945;text-align:left;font-size:13px;white-space:nowrap}
+th{color:#fbbf24;font-weight:600;background:#202832}
+td{color:#e5e7eb}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.empty{color:#9ca3af;text-align:center;padding:20px}
+.section-note{font-size:12px;color:#9ca3af;margin:-5px 0 13px}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+footer{text-align:center;color:#697586;font-size:12px;padding:18px}
+@media(max-width:760px){body{padding:15px}.two-col{grid-template-columns:1fr}h1{font-size:23px}}
+@media print{
+ body{background:#fff;color:#111;padding:0}.wrap{max-width:none}.panel,.stat{background:#fff;border:1px solid #ccc;color:#111;break-inside:avoid}
+ h1,h2,.stat .value,th{color:#111}.sub,.section-note,.stat .name,.stat .hint,label,footer{color:#444}
+ .filters,.actions,.no-print{display:none!important}th,td{color:#111;border-color:#ccc}.table-wrap{overflow:visible}table{min-width:0}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1>CrusherOS — Reports & Analytics</h1>
+    <div class="sub">{{ company.name }} · Report period: {{ start_date }} to {{ end_date }}</div>
+  </div>
+  <div class="actions no-print">
+    <a class="btn secondary" href="{{ url_for('dashboard') }}">Dashboard</a>
+    <button class="btn" type="button" onclick="window.print()">Print / Save PDF</button>
+  </div>
+</header>
+
+<section class="panel no-print">
+  <form class="filters" method="GET" action="{{ url_for('reports') }}">
+    <div class="field"><label for="start_date">Start date</label><input id="start_date" type="date" name="start_date" value="{{ start_date }}" required></div>
+    <div class="field"><label for="end_date">End date</label><input id="end_date" type="date" name="end_date" value="{{ end_date }}" required></div>
+    <button class="btn" type="submit">Apply Filter</button>
+  </form>
+</section>
+
+<section class="grid">
+  <div class="stat"><div class="name">Total Trips</div><div class="value">{{ total_trips }}</div><div class="hint">Weighments in selected period</div></div>
+  <div class="stat"><div class="name">Total Weight</div><div class="value">{{ '%.3f'|format(total_weight_mt) }} MT</div><div class="hint">Net weight processed</div></div>
+  <div class="stat"><div class="name">Invoices</div><div class="value">{{ total_invoices }}</div><div class="hint">Invoices created in selected period</div></div>
+  <div class="stat"><div class="name">Sales Total</div><div class="value">₹{{ '%.2f'|format(total_sales) }}</div><div class="hint">Including GST</div></div>
+  <div class="stat"><div class="name">GST Amount</div><div class="value">₹{{ '%.2f'|format(total_gst) }}</div><div class="hint">GST recorded on invoices</div></div>
+  <div class="stat"><div class="name">Payments Received</div><div class="value">₹{{ '%.2f'|format(total_payments) }}</div><div class="hint">Payment entries in selected period</div></div>
+</section>
+
+<section class="panel">
+  <h2>Daily Activity</h2>
+  <div class="section-note">Weighments, invoices and payments are grouped by their respective entry dates.</div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Date</th><th class="num">Trips</th><th class="num">Weight (MT)</th><th class="num">Invoices</th><th class="num">Sales (₹)</th><th class="num">GST (₹)</th><th class="num">Payments (₹)</th></tr></thead>
+    <tbody>
+    {% for row in daily_rows %}
+      <tr><td>{{ row.day }}</td><td class="num">{{ row.trips }}</td><td class="num">{{ '%.3f'|format(row.weight_mt) }}</td><td class="num">{{ row.invoices }}</td><td class="num">{{ '%.2f'|format(row.sales) }}</td><td class="num">{{ '%.2f'|format(row.gst) }}</td><td class="num">{{ '%.2f'|format(row.payments) }}</td></tr>
+    {% else %}<tr><td colspan="7" class="empty">No activity found for this date range.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<div class="two-col">
+<section class="panel">
+  <h2>Monthly Sales Summary</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Month</th><th class="num">Invoices</th><th class="num">Subtotal (₹)</th><th class="num">GST (₹)</th><th class="num">Total (₹)</th></tr></thead>
+    <tbody>{% for row in monthly_rows %}<tr><td>{{ row.month }}</td><td class="num">{{ row.invoices }}</td><td class="num">{{ '%.2f'|format(row.subtotal) }}</td><td class="num">{{ '%.2f'|format(row.gst) }}</td><td class="num">{{ '%.2f'|format(row.sales) }}</td></tr>{% else %}<tr><td colspan="5" class="empty">No invoices in this period.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+<section class="panel">
+  <h2>Material-wise Weight</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Material</th><th class="num">Weight (MT)</th></tr></thead>
+    <tbody>{% for row in material_rows %}<tr><td>{{ row.name }}</td><td class="num">{{ '%.3f'|format(row.weight_mt) }}</td></tr>{% else %}<tr><td colspan="2" class="empty">No weighments in this period.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+</div>
+
+<section class="panel">
+  <h2>Customer-wise Current Outstanding</h2>
+  <div class="section-note">These are current all-time balances, not balances limited to the selected report dates. Verify against your accounting records.</div>
+  <div class="section-note"><strong>Total current outstanding: ₹{{ '%.2f'|format(current_total_outstanding) }}</strong></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Party</th><th>Phone</th><th class="num">Total Billed (₹)</th><th class="num">Payments (₹)</th><th class="num">Outstanding (₹)</th></tr></thead>
+    <tbody>{% for row in party_rows %}<tr><td>{{ row.party.name }}</td><td>{{ row.party.phone or '—' }}</td><td class="num">{{ '%.2f'|format(row.billed_total) }}</td><td class="num">{{ '%.2f'|format(row.paid_total) }}</td><td class="num">{{ '%.2f'|format(row.outstanding) }}</td></tr>{% else %}<tr><td colspan="5" class="empty">No customers registered.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+<section class="panel">
+  <h2>Selected Period Totals</h2>
+  <div class="table-wrap"><table>
+    <tbody>
+      <tr><td>Invoice subtotal (before GST)</td><td class="num">₹{{ '%.2f'|format(total_subtotal) }}</td></tr>
+      <tr><td>GST on invoices</td><td class="num">₹{{ '%.2f'|format(total_gst) }}</td></tr>
+      <tr><td><strong>Total invoice value (including GST)</strong></td><td class="num"><strong>₹{{ '%.2f'|format(total_sales) }}</strong></td></tr>
+      <tr><td>Payments recorded in this period</td><td class="num">₹{{ '%.2f'|format(total_payments) }}</td></tr>
+    </tbody>
+  </table></div>
+</section>
+<footer>CrusherOS © 2026 | Intelligent Plant Management System</footer>
+</div>
+</body>
+</html>

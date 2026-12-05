@@ -1,0 +1,303 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CrusherOS | Billing</title>
+
+<style>
+* { box-sizing:border-box; }
+body {
+    margin:0;
+    background:#101419;
+    color:#f3f4f6;
+    font-family:Arial,sans-serif;
+}
+header {
+    background:#1b222b;
+    padding:20px 5%;
+    display:flex;
+    justify-content:space-between;
+    border-bottom:1px solid #343e49;
+}
+.logo { color:#f59e0b; font-size:25px; font-weight:bold; }
+a { color:#f59e0b; text-decoration:none; }
+main { max-width:1100px; margin:30px auto; padding:0 20px; }
+.panel {
+    background:#1b222b;
+    border:1px solid #343e49;
+    border-radius:12px;
+    padding:25px;
+    margin-bottom:25px;
+}
+h2 { color:#f59e0b; font-size:20px; }
+label { display:block; margin:15px 0 8px; font-size:13px; }
+input,select {
+    width:100%;
+    padding:13px;
+    background:#101419;
+    color:white;
+    border:1px solid #394452;
+    border-radius:7px;
+}
+button {
+    width:100%;
+    margin-top:20px;
+    padding:15px;
+    background:#f59e0b;
+    border:0;
+    border-radius:7px;
+    font-weight:bold;
+    cursor:pointer;
+}
+.message {
+    background:#243a2c;
+    color:#86efac;
+    padding:13px;
+    margin-bottom:12px;
+    border-radius:7px;
+}
+.message.error { background:#402727; color:#fecaca; }
+.summary {
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:12px;
+    margin-top:20px;
+}
+.summary div {
+    background:#101419;
+    padding:15px;
+    border-radius:7px;
+}
+.summary small { color:#9ca3af; }
+.summary strong { display:block; color:#f59e0b; margin-top:8px; }
+.table-wrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; min-width:650px; }
+th,td { padding:13px; text-align:left; border-bottom:1px solid #343e49; }
+th { color:#f59e0b; }
+@media(max-width:600px) {
+    .summary { grid-template-columns:1fr; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <div>
+        <div class="logo">CrusherOS</div>
+        <small> BILLING MANAGEMENT </small>
+    </div>
+    <a href="{{ url_for('dashboard') }}">← Dashboard</a>
+</header>
+
+<main>
+
+    <h1>Billing & Delivery Challan</h1>
+    <p style="color:#9ca3af;">{{ company.name }}</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category,message in messages %}
+            <div class="message {% if category == 'error' %}error{% endif %}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endwith %}
+
+    <section class="panel">
+
+        <h2>+ Generate New Invoice</h2>
+
+        {% if unbilled %}
+
+        <form method="POST">
+
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token() }}">
+
+            <label>Select Weighment Record</label>
+
+            <select name="weighment_id" id="weighment" required>
+                <option value="">Select vehicle</option>
+
+                {% for item in unbilled %}
+                <option
+                    value="{{ item.id }}"
+                    data-weight="{{ item.net_weight / 1000 }}"
+                    data-party="{{ item.party_name }}"
+                    data-material="{{ item.material }}"
+                >
+                    #{{ item.id }} |
+                    {{ item.vehicle_number }} |
+                    {{ "%.3f"|format(item.net_weight / 1000) }} MT
+                </option>
+                {% endfor %}
+
+            </select>
+
+            <div class="summary">
+                <div>
+                    <small>Customer</small>
+                    <strong id="party">--</strong>
+                </div>
+                <div>
+                    <small>Material</small>
+                    <strong id="material">--</strong>
+                </div>
+                <div>
+                    <small>Net Quantity</small>
+                    <strong id="quantity">0.000 MT</strong>
+                </div>
+            </div>
+
+            <label>Rate per Tonne (₹)</label>
+            <input
+                type="number"
+                name="rate_per_tonne"
+                id="rate"
+                min="0.01"
+                step="0.01"
+                placeholder="Example: 1200"
+                required
+            >
+
+            <label>GST Percentage (%)</label>
+            <input
+                type="number"
+                name="gst_percent"
+                id="gst"
+                min="0"
+                max="100"
+                step="0.01"
+                value="0"
+                required
+            >
+
+            <div class="summary">
+                <div>
+                    <small>Subtotal</small>
+                    <strong id="subtotal">₹0.00</strong>
+                </div>
+                <div>
+                    <small>GST Amount</small>
+                    <strong id="gstamount">₹0.00</strong>
+                </div>
+                <div>
+                    <small>Grand Total</small>
+                    <strong id="total">₹0.00</strong>
+                </div>
+            </div>
+
+            <button type="submit">GENERATE INVOICE & CHALLAN</button>
+
+        </form>
+
+        {% else %}
+
+        <p style="color:#9ca3af;">
+            No unbilled weighment records available.
+            First create a weighment entry.
+        </p>
+
+        {% endif %}
+
+    </section>
+
+    <section class="panel">
+
+        <h2>Billing History</h2>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Invoice</th>
+                        <th>Challan</th>
+                        <th>Weighment ID</th>
+                        <th>Rate / MT</th>
+                        <th>Total</th>
+                        <th>Document</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for bill in bills %}
+                    <tr>
+                        <td>{{ bill.invoice_number }}</td>
+                        <td>{{ bill.challan_number }}</td>
+                        <td>#{{ bill.weighment_id }}</td>
+                        <td>₹{{ "%.2f"|format(bill.rate_per_tonne) }}</td>
+                        <td>₹{{ "%.2f"|format(bill.grand_total) }}</td>
+                        <td>
+                            <a href="{{ url_for('billing_document', billing_id=bill.id) }}"
+                               target="_blank">VIEW / PRINT</a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" style="text-align:center;color:#9ca3af;">
+                            No invoices generated yet.
+                        </td>
+                    </tr>
+                    {% endfor %}
+
+                </tbody>
+            </table>
+        </div>
+
+    </section>
+
+</main>
+
+<script>
+const select = document.getElementById("weighment");
+const rateInput = document.getElementById("rate");
+const gstInput = document.getElementById("gst");
+
+function updateBilling() {
+
+    if (!select) return;
+
+    const option = select.options[select.selectedIndex];
+
+    const quantity = parseFloat(option.dataset.weight) || 0;
+    const rate = parseFloat(rateInput.value) || 0;
+    const gst = parseFloat(gstInput.value) || 0;
+
+    const subtotal = quantity * rate;
+    const gstAmount = subtotal * gst / 100;
+    const total = subtotal + gstAmount;
+
+    document.getElementById("party").textContent =
+        option.dataset.party || "--";
+
+    document.getElementById("material").textContent =
+        option.dataset.material || "--";
+
+    document.getElementById("quantity").textContent =
+        quantity.toFixed(3) + " MT";
+
+    document.getElementById("subtotal").textContent =
+        "₹" + subtotal.toFixed(2);
+
+    document.getElementById("gstamount").textContent =
+        "₹" + gstAmount.toFixed(2);
+
+    document.getElementById("total").textContent =
+        "₹" + total.toFixed(2);
+}
+
+if (select) {
+    select.addEventListener("change", updateBilling);
+    rateInput.addEventListener("input", updateBilling);
+    gstInput.addEventListener("input", updateBilling);
+    updateBilling();
+}
+</script>
+
+</body>
+</html>
+

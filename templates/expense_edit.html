@@ -1,0 +1,114 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CrusherOS | Edit Expense</title>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+    background:#101419;
+    color:#f3f4f6;
+    font-family:Arial,sans-serif;
+    padding:25px;
+}
+.container{max-width:700px;margin:30px auto}
+.card{
+    background:#1b222b;
+    padding:28px;
+    border-radius:12px;
+}
+h1{color:#f59e0b;margin-bottom:10px}
+.subtitle{color:#9ca3af;margin-bottom:25px}
+label{display:block;margin:16px 0 7px;font-weight:bold}
+input,select{
+    width:100%;
+    padding:12px;
+    background:#101419;
+    color:#f3f4f6;
+    border:1px solid #374151;
+    border-radius:7px;
+    font-size:15px;
+}
+button,a{
+    display:inline-block;
+    padding:12px 18px;
+    border:0;
+    border-radius:7px;
+    font-weight:bold;
+    cursor:pointer;
+    text-decoration:none;
+}
+button{background:#f59e0b;color:#101419}
+a{background:#374151;color:white}
+.actions{display:flex;gap:12px;margin-top:25px;flex-wrap:wrap}
+</style>
+</head>
+
+<body>
+<div class="container">
+<div class="card">
+
+<h1>Edit Expense</h1>
+<p class="subtitle">Update your plant operating expense details.</p>
+
+<form method="POST">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+<label>Category</label>
+<select name="category" required>
+{% for category in ["Fuel","Electricity","Labour","Maintenance","Transport","Other"] %}
+<option value="{{ category }}" {% if expense.category == category %}selected{% endif %}>
+{{ category }}
+</option>
+{% endfor %}
+</select>
+
+<label>Description</label>
+<input
+    type="text"
+    name="description"
+    maxlength="250"
+    value="{{ expense.description }}"
+    required
+>
+
+<label>Amount (INR)</label>
+<input
+    type="number"
+    name="amount"
+    min="0.01"
+    step="0.01"
+    value="{{ expense.amount }}"
+    required
+>
+
+<label>Payment Method</label>
+<select name="payment_method" required>
+{% for method in ["Cash","UPI","Bank Transfer","Cheque"] %}
+<option value="{{ method }}" {% if expense.payment_method == method %}selected{% endif %}>
+{{ method }}
+</option>
+{% endfor %}
+</select>
+
+<label>Expense Date</label>
+<input
+    type="date"
+    name="expense_date"
+    value="{{ expense.expense_date.strftime('%Y-%m-%d') }}"
+    required
+>
+
+<div class="actions">
+<button type="submit">Save Changes</button>
+<a href="{{ url_for('expense_management') }}">Cancel</a>
+</div>
+
+</form>
+</div>
+</div>
+</body>
+</html>

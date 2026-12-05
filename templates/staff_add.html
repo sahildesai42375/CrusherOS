@@ -1,0 +1,122 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Add Staff | CrusherOS</title>
+
+<style>
+* { box-sizing:border-box; }
+
+body {
+    margin:0;
+    padding:25px;
+    background:#101419;
+    color:#f3f4f6;
+    font-family:Arial,sans-serif;
+}
+
+.container {
+    max-width:600px;
+    margin:35px auto;
+    background:#1b222b;
+    border:1px solid #303945;
+    border-radius:14px;
+    padding:28px;
+}
+
+h1 { color:#f59e0b; margin-bottom:10px; }
+
+p { color:#9ca3af; margin-bottom:25px; }
+
+label {
+    display:block;
+    margin:17px 0 8px;
+    font-size:14px;
+}
+
+input, select {
+    width:100%;
+    padding:13px;
+    border-radius:7px;
+    border:1px solid #475569;
+    background:#101419;
+    color:white;
+    font-size:15px;
+}
+
+button {
+    width:100%;
+    margin-top:25px;
+    padding:14px;
+    border:0;
+    border-radius:7px;
+    background:#f59e0b;
+    color:#101419;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+.back {
+    display:inline-block;
+    margin-top:20px;
+    color:#f59e0b;
+    text-decoration:none;
+}
+
+button:hover { background:#d97706; }
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>👤 Add New Staff</h1>
+    <p>Create a staff login for your CrusherOS company.</p>
+
+    <form method="POST" action="{{ url_for('add_staff') }}">
+
+        <input type="hidden"
+               name="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <label>Employee Full Name</label>
+        <input type="text"
+               name="full_name"
+               maxlength="100"
+               required>
+
+        <label>Employee Email</label>
+        <input type="email"
+               name="email"
+               maxlength="150"
+               required>
+
+        <label>Login Password</label>
+        <input type="password"
+               name="password"
+               minlength="8"
+               required>
+
+        <label>Employee Role</label>
+        <select name="role" required>
+            <option value="">Select Role</option>
+            <option value="manager">Manager</option>
+            <option value="operator">Operator</option>
+            <option value="accountant">Accountant</option>
+        </select>
+
+        <button type="submit">CREATE STAFF ACCOUNT</button>
+
+    </form>
+
+    <a class="back" href="{{ url_for('staff_management') }}">
+        ← Back to Staff Management
+    </a>
+
+</div>
+
+</body>
+</html>

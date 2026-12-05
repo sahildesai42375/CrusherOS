@@ -1,0 +1,201 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CrusherOS | Gate Pass Verification</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    padding: 25px;
+    background: #101419;
+    color: #f3f4f6;
+    font-family: Arial, sans-serif;
+}
+
+.card {
+    max-width: 600px;
+    margin: 40px auto;
+    padding: 28px;
+    background: #1b222b;
+    border: 1px solid #394452;
+    border-radius: 12px;
+}
+
+h1 { color: #f59e0b; }
+
+.status {
+    padding: 12px;
+    border-radius: 7px;
+    font-weight: bold;
+    margin: 15px 0;
+}
+
+.pending {
+    background: #49330d;
+    color: #fcd34d;
+}
+
+.exited {
+    background: #123d2b;
+    color: #86efac;
+}
+
+.detail {
+    padding: 13px;
+    margin-top: 10px;
+    background: #101419;
+    border-radius: 7px;
+    overflow-wrap: anywhere;
+}
+
+small {
+    display: block;
+    color: #9ca3af;
+    margin-bottom: 6px;
+}
+
+button, .back-link {
+    display: inline-block;
+    margin-top: 20px;
+    padding: 12px 20px;
+    border: 0;
+    border-radius: 7px;
+    font-weight: bold;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.exit-button {
+    background: #16a34a;
+    color: white;
+}
+
+.print-button {
+    background: #f59e0b;
+    color: #101419;
+}
+
+.back-link {
+    background: #394452;
+    color: white;
+}
+
+.warning {
+    color: #fbbf24;
+    font-size: 13px;
+    margin-top: 15px;
+}
+
+@media print {
+    body {
+        background: white;
+        color: black;
+        padding: 0;
+    }
+
+    .card {
+        background: white;
+        color: black;
+        border: 1px solid #ccc;
+        margin: 0 auto;
+    }
+
+    .detail {
+        background: #f3f4f6;
+        color: black;
+    }
+
+    .exit-form, .print-button, .back-link, .warning {
+        display: none !important;
+    }
+}
+</style>
+</head>
+
+<body>
+<div class="card">
+
+    <h1>CRUSHEROS</h1>
+    <h2>Gate Pass Verification</h2>
+
+    {% if exit_record %}
+        <div class="status exited">
+            VEHICLE STATUS: EXITED
+        </div>
+    {% else %}
+        <div class="status pending">
+            VEHICLE STATUS: PENDING EXIT
+        </div>
+    {% endif %}
+
+    <div class="detail">
+        <small>Gate Pass Number</small>
+        <strong>{{ pass_number }}</strong>
+    </div>
+
+    <div class="detail">
+        <small>Vehicle Number</small>
+        <strong>{{ record.vehicle_number }}</strong>
+    </div>
+
+    <div class="detail">
+        <small>Party / Customer</small>
+        <strong>{{ record.party_name }}</strong>
+    </div>
+
+    <div class="detail">
+        <small>Material</small>
+        <strong>{{ record.material }}</strong>
+    </div>
+
+    <div class="detail">
+        <small>Net Weight</small>
+        <strong>{{ record.net_weight }} KG</strong>
+    </div>
+
+    <div class="detail">
+        <small>Weighbridge Date</small>
+        <strong>{{ record.created_at }}</strong>
+    </div>
+
+    {% if exit_record %}
+        <div class="detail">
+            <small>Exit Date & Time</small>
+            <strong>{{ exit_record.exited_at }}</strong>
+        </div>
+    {% else %}
+        <form class="exit-form"
+              method="POST"
+              action="{{ url_for('authorize_gate_exit', record_id=record.id) }}"
+              onsubmit="return confirm('Confirm that the vehicle has been physically verified and authorized to exit?');">
+
+            <input type="hidden" name="csrf_token"
+                   value="{{ csrf_token() }}">
+
+            <button type="submit" class="exit-button">
+                AUTHORIZE & MARK EXITED
+            </button>
+        </form>
+
+        <p class="warning">
+            Only authorized gate staff should confirm exit after
+            physically checking the vehicle and its pass.
+        </p>
+    {% endif %}
+
+    <button class="print-button" onclick="window.print()">
+        Print Verification
+    </button>
+
+    <a class="back-link" href="{{ url_for('weighbridge') }}">
+        Back to Weighbridge
+    </a>
+
+</div>
+</body>
+</html>

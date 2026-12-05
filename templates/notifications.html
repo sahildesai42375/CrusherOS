@@ -1,0 +1,354 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>CrusherOS | Notifications</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background: #101419;
+    color: #f3f4f6;
+    font-family: Arial, sans-serif;
+    padding: 25px;
+}
+
+.container {
+    max-width: 1250px;
+    margin: auto;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    flex-wrap: wrap;
+    margin-bottom: 30px;
+}
+
+h1 {
+    color: #f59e0b;
+    margin-bottom: 8px;
+}
+
+.subtitle {
+    color: #9ca3af;
+}
+
+.back-btn {
+    background: #252d36;
+    color: white;
+    padding: 11px 18px;
+    border-radius: 8px;
+    text-decoration: none;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+    margin-bottom: 25px;
+}
+
+.stat-card {
+    background: #192129;
+    border: 1px solid #303b46;
+    padding: 22px;
+    border-radius: 12px;
+}
+
+.stat-card p {
+    color: #9ca3af;
+    margin-bottom: 10px;
+}
+
+.stat-card h2 {
+    font-size: 28px;
+}
+
+.filters {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.filters a {
+    padding: 10px 17px;
+    border-radius: 7px;
+    text-decoration: none;
+    color: #d1d5db;
+    background: #252d36;
+}
+
+.filters a.active {
+    background: #f59e0b;
+    color: #111827;
+    font-weight: bold;
+}
+
+.notification-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.notification {
+    background: #192129;
+    border: 1px solid #303b46;
+    border-left: 4px solid #f59e0b;
+    padding: 20px;
+    border-radius: 10px;
+}
+
+.notification.resolved {
+    border-left-color: #22c55e;
+}
+
+.notification-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.notification h3 {
+    color: #f9fafb;
+    font-size: 17px;
+}
+
+.notification p {
+    color: #9ca3af;
+    line-height: 1.6;
+}
+
+.status {
+    font-size: 12px;
+    font-weight: bold;
+    padding: 6px 10px;
+    border-radius: 20px;
+    background: #78350f;
+    color: #fde68a;
+}
+
+.status.resolved {
+    background: #14532d;
+    color: #bbf7d0;
+}
+
+.date {
+    margin-top: 12px;
+    font-size: 12px;
+    color: #6b7280;
+}
+
+.empty {
+    text-align: center;
+    padding: 55px 20px;
+    background: #192129;
+    border: 1px solid #303b46;
+    border-radius: 12px;
+    color: #9ca3af;
+}
+
+@media(max-width: 700px) {
+    body {
+        padding: 15px;
+    }
+
+    .stats {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <header>
+        <div>
+            <h1>🔔 Notifications</h1>
+            <p class="subtitle">
+                CrusherOS Inventory Alert Center
+            </p>
+        </div>
+
+        <a href="{{ url_for('dashboard') }}" class="back-btn">
+            ← Dashboard
+        </a>
+    </header>
+
+    <section class="stats">
+
+        <div class="stat-card">
+            <p>Active Notifications</p>
+            <h2>{{ active_count }}</h2>
+        </div>
+
+        <div class="stat-card">
+            <p>Unread Notifications</p>
+            <h2>{{ unread_count }}</h2>
+        </div>
+
+        <div class="stat-card">
+            <p>Resolved Notifications</p>
+            <h2>{{ resolved_count }}</h2>
+        </div>
+
+    </section>
+
+{% if unread_count > 0 %}
+<div style="margin-bottom:20px;text-align:right;">
+
+    <form method="POST" action="{{ url_for('mark_all_notifications_read') }}">
+
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <button type="submit" style="
+            background:#f59e0b;
+            color:#111827;
+            border:none;
+            padding:11px 18px;
+            border-radius:8px;
+            font-weight:bold;
+            cursor:pointer;
+        ">
+            ✓ Mark All as Read
+        </button>
+
+    </form>
+
+</div>
+{% endif %}
+
+    <div class="filters">
+
+{% if unread_count > 0 %}
+<div style="margin-bottom:20px;text-align:right;">
+
+    <form method="POST" action="{{ url_for('mark_all_notifications_read') }}">
+
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <button type="submit" style="
+            background:#f59e0b;
+            color:#111827;
+            border:none;
+            padding:11px 18px;
+            border-radius:8px;
+            font-weight:bold;
+            cursor:pointer;
+        ">
+            ✓ Mark All as Read
+        </button>
+
+    </form>
+
+</div>
+{% endif %}
+
+        <a href="{{ url_for('notifications', status='all') }}"
+           class="{{ 'active' if status == 'all' else '' }}">
+            All
+        </a>
+
+        <a href="{{ url_for('notifications', status='active') }}"
+           class="{{ 'active' if status == 'active' else '' }}">
+            Active
+        </a>
+
+        <a href="{{ url_for('notifications', status='resolved') }}"
+           class="{{ 'active' if status == 'resolved' else '' }}">
+            Resolved
+        </a>
+
+    </div>
+
+    <section class="notification-list">
+
+        {% for item in notifications %}
+
+            <div class="notification
+                {{ 'resolved' if item.resolved_at else '' }}">
+
+                <div class="notification-top">
+
+                    <h3>{{ item.title }}</h3>
+
+                    {% if item.resolved_at %}
+                        <span class="status resolved">
+                            RESOLVED
+                        </span>
+                    {% else %}
+                        <span class="status">
+                            ACTIVE
+                        </span>
+                    {% endif %}
+
+                </div>
+
+                <p>{{ item.message }}</p>
+
+{% if not item.is_read and not item.resolved_at %}
+<form method="POST"
+      action="{{ url_for('mark_notification_read', notification_id=item.id) }}"
+      style="margin-top:15px;">
+
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <button type="submit" style="
+        background:#f59e0b;
+        color:#111827;
+        border:none;
+        padding:9px 16px;
+        border-radius:7px;
+        font-weight:bold;
+        cursor:pointer;
+    ">
+        ✓ Mark as Read
+    </button>
+
+</form>
+{% endif %}
+
+
+                <div class="date">
+                    Created:
+                    {{ item.created_at.strftime('%d %b %Y, %I:%M %p') }}
+
+                    {% if item.resolved_at %}
+                        <br>
+                        Resolved:
+                        {{ item.resolved_at.strftime('%d %b %Y, %I:%M %p') }}
+                    {% endif %}
+                </div>
+
+            </div>
+
+        {% else %}
+
+            <div class="empty">
+                <h2>No Notifications</h2>
+                <p>There are no notifications in this category.</p>
+            </div>
+
+        {% endfor %}
+
+    </section>
+
+</div>
+
+</body>
+</html>

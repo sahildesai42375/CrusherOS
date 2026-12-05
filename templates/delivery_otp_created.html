@@ -1,0 +1,101 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Delivery OTP | CrusherOS</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    padding: 25px 15px;
+    background: #101419;
+    color: #f3f4f6;
+    font-family: Arial, sans-serif;
+}
+
+.container {
+    max-width: 550px;
+    margin: 50px auto;
+    padding: 30px;
+    text-align: center;
+    background: #1b222b;
+    border: 1px solid #303944;
+    border-radius: 14px;
+}
+
+h1 { color: #f59e0b; }
+
+.otp {
+    margin: 25px 0;
+    padding: 22px;
+    background: #101419;
+    border: 1px dashed #f59e0b;
+    border-radius: 10px;
+    color: #f59e0b;
+    font-size: 36px;
+    font-weight: bold;
+    letter-spacing: 8px;
+}
+
+.info {
+    text-align: left;
+    line-height: 1.9;
+    background: #252e39;
+    padding: 15px;
+    border-radius: 8px;
+}
+
+.warning {
+    color: #fbbf24;
+    font-size: 14px;
+    line-height: 1.6;
+    margin-top: 20px;
+}
+
+a {
+    display: inline-block;
+    margin-top: 25px;
+    padding: 13px 22px;
+    background: #f59e0b;
+    color: #101419;
+    text-decoration: none;
+    border-radius: 7px;
+    font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+    <h1>✓ Delivery Created</h1>
+    <p>Your delivery is now marked as In Transit.</p>
+
+    <div class="otp">{{ otp }}</div>
+
+    <p>Share this OTP with the authorized receiver for delivery confirmation.</p>
+
+    <div class="info">
+        <strong>Delivery ID:</strong> #{{ delivery.id }}<br>
+        <strong>Vehicle:</strong> {{ record.vehicle_number }}<br>
+        <strong>Receiver:</strong> {{ delivery.receiver_name }}<br>
+        <strong>Phone:</strong> {{ delivery.receiver_phone }}<br>
+        <strong>Destination:</strong> {{ delivery.destination }}<br>
+        <strong>Status:</strong> {{ delivery.status }}<br>
+        <strong>OTP valid for:</strong> 30 minutes
+    </div>
+
+    <div class="warning">
+        This OTP is displayed only once. CrusherOS has not sent an SMS.
+        Share it securely with the intended receiver.
+    </div>
+
+    <a href="{{ url_for('deliveries') }}">Delivery Management</a>
+
+</div>
+</body>
+</html>

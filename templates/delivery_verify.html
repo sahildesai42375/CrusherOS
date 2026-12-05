@@ -1,0 +1,116 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verify Delivery | CrusherOS</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    padding: 25px 15px;
+    background: #101419;
+    color: #f3f4f6;
+    font-family: Arial, sans-serif;
+}
+
+.container {
+    max-width: 500px;
+    margin: 50px auto;
+    padding: 30px;
+    background: #1b222b;
+    border: 1px solid #303944;
+    border-radius: 14px;
+}
+
+h1 { color: #f59e0b; }
+
+.info {
+    background: #252e39;
+    padding: 15px;
+    border-radius: 8px;
+    line-height: 1.8;
+    margin: 20px 0;
+}
+
+label {
+    display: block;
+    margin: 18px 0 8px;
+}
+
+input {
+    width: 100%;
+    padding: 14px;
+    background: #101419;
+    color: white;
+    border: 1px solid #46515e;
+    border-radius: 7px;
+    font-size: 20px;
+    letter-spacing: 5px;
+    text-align: center;
+}
+
+button {
+    width: 100%;
+    padding: 14px;
+    margin-top: 20px;
+    background: #f59e0b;
+    color: #101419;
+    border: none;
+    border-radius: 7px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+a {
+    display: inline-block;
+    margin-top: 20px;
+    color: #f59e0b;
+    text-decoration: none;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+    <h1>🔐 Verify Delivery</h1>
+
+    <div class="info">
+        <strong>Delivery ID:</strong> #{{ delivery.id }}<br>
+        <strong>Vehicle:</strong> {{ record.vehicle_number }}<br>
+        <strong>Receiver:</strong> {{ delivery.receiver_name }}<br>
+        <strong>Destination:</strong> {{ delivery.destination }}<br>
+        <strong>Status:</strong> {{ delivery.status }}<br>
+        <strong>Attempts:</strong> {{ delivery.otp_attempts }}/5
+    </div>
+
+    <form method="POST">
+
+        <input type="hidden" name="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <label>Enter 6-digit delivery OTP</label>
+
+        <input
+            type="text"
+            name="otp"
+            maxlength="6"
+            pattern="[0-9]{6}"
+            inputmode="numeric"
+            placeholder="000000"
+            required
+        >
+
+        <button type="submit">CONFIRM DELIVERY</button>
+
+    </form>
+
+    <a href="{{ url_for('deliveries') }}">← Back to Deliveries</a>
+
+</div>
+</body>
+</html>

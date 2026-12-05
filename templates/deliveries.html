@@ -1,0 +1,310 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CrusherOS | Deliveries</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background: #101419;
+    color: #f3f4f6;
+    font-family: Arial, sans-serif;
+}
+
+.sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 245px;
+    height: 100vh;
+    background: #171d24;
+    padding: 25px 18px;
+}
+
+.logo {
+    color: #f59e0b;
+    font-size: 23px;
+    font-weight: bold;
+    margin-bottom: 35px;
+}
+
+.sidebar a {
+    display: block;
+    color: #cbd5e1;
+    text-decoration: none;
+    padding: 13px;
+    border-radius: 7px;
+    margin-bottom: 7px;
+}
+
+.sidebar a:hover,
+.sidebar a.active {
+    background: #29313b;
+    color: #f59e0b;
+}
+
+.main {
+    margin-left: 245px;
+    padding: 30px;
+    width: calc(100% - 245px);
+    min-width: 0;
+}
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+h1 {
+    font-size: 27px;
+}
+
+.subtitle {
+    color: #94a3b8;
+    margin-top: 7px;
+}
+
+.card {
+    background: #171d24;
+    border: 1px solid #29313b;
+    border-radius: 12px;
+    padding: 22px;
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 750px;
+}
+
+th, td {
+    padding: 15px 12px;
+    text-align: left;
+    border-bottom: 1px solid #29313b;
+}
+
+th {
+    color: #f59e0b;
+    font-size: 13px;
+}
+
+td {
+    color: #e2e8f0;
+    font-size: 14px;
+}
+
+.status {
+    display: inline-block;
+    padding: 6px 11px;
+    border-radius: 20px;
+    font-size: 12px;
+    background: #374151;
+}
+
+.status.verified,
+.status.delivered,
+.status.completed {
+    background: #14532d;
+    color: #86efac;
+}
+
+.status.pending {
+    background: #78350f;
+    color: #fcd34d;
+}
+
+.action {
+    display: inline-block;
+    background: #f59e0b;
+    color: #111827;
+    text-decoration: none;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-weight: bold;
+    font-size: 12px;
+}
+
+.empty {
+    text-align: center;
+    padding: 45px 15px;
+    color: #94a3b8;
+}
+
+.empty h2 {
+    color: #f3f4f6;
+    margin-bottom: 10px;
+}
+
+@media(max-width: 800px) {
+    .sidebar {
+        position: relative;
+        width: 100%;
+        height: auto;
+    }
+
+    .sidebar a {
+        display: inline-block;
+        padding: 9px;
+    }
+
+   .main {
+    margin-left: 0;
+    padding: 18px;
+    width: 100%;
+}
+
+    .header {
+        align-items: flex-start;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<aside class="sidebar">
+    <div class="logo">🚜 CrusherOS</div>
+
+   
+    <nav>
+        <a href="{{ url_for('dashboard') }}">Dashboard</a>
+
+        {% if has_permission('weighbridge') %}
+        <a href="{{ url_for('weighbridge') }}">Weighbridge</a>
+        {% endif %}
+
+        {% if has_permission('vehicles') %}
+        <a href="{{ url_for('vehicles') }}">Vehicles</a>
+        {% endif %}
+
+        {% if has_permission('gate_exits') %}
+        <a href="{{ url_for('gate_exits') }}">Gate Exits</a>
+        {% endif %}
+
+        {% if has_permission('deliveries') %}
+        <a href="{{ url_for('deliveries') }}" class="active">Deliveries</a>
+        {% endif %}
+
+        {% if has_permission('billing') %}
+        <a href="{{ url_for('billing_management') }}">Billing</a>
+        {% endif %}
+
+        {% if has_permission('inventory') %}
+        <a href="{{ url_for('inventory') }}">Inventory</a>
+        {% endif %}
+
+        {% if has_permission('parties') %}
+        <a href="{{ url_for('parties') }}">Parties</a>
+        {% endif %}
+
+        {% if has_permission('reports') %}
+        <a href="{{ url_for('reports') }}">Reports</a>
+        {% endif %}
+    </nav>
+
+    <form method="POST" action="{{ url_for('logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="action">Logout</button>
+    </form>
+</aside>
+
+
+<main class="main">
+
+    <div class="header">
+        <div>
+            <h1>Delivery Management</h1>
+            <p class="subtitle">Track and verify outgoing deliveries.</p>
+        </div>
+    </div>
+
+    <section class="card">
+
+        {% if deliveries %}
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Delivery ID</th>
+                    <th>Weighment ID</th>
+                    <th>Destination</th>
+                    <th>Receiver</th>
+                    <th>Phone</th>
+                    <th>Status</th>
+                    <th>Created</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for delivery in deliveries %}
+                <tr>
+                    <td>#{{ delivery.id }}</td>
+
+                    <td>#{{ delivery.weighment_id }}</td>
+
+                    <td>
+                        {{ delivery.destination or 'Not specified' }}
+                    </td>
+
+                    <td>
+                        {{ delivery.receiver_name or 'Not specified' }}
+                    </td>
+
+                    <td>
+                        {{ delivery.receiver_phone or 'Not specified' }}
+                    </td>
+
+                    <td>
+                        {% set current_status = (delivery.status or 'Pending')|lower %}
+                        <span class="status {{ current_status }}">
+                            {{ delivery.status or 'Pending' }}
+                        </span>
+                    </td>
+
+                    <td>
+                        {% if delivery.created_at %}
+                            {{ delivery.created_at.strftime('%d-%m-%Y %I:%M %p') }}
+                        {% else %}
+                            —
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        <a class="action"
+                           href="{{ url_for('verify_delivery', delivery_id=delivery.id) }}">
+                            View / Verify
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        {% else %}
+
+        <div class="empty">
+            <h2>No Deliveries Found</h2>
+            <p>Delivery records will appear here after they are created.</p>
+        </div>
+
+        {% endif %}
+
+    </section>
+
+</main>
+
+</body>
+</html>

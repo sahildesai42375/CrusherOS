@@ -1,0 +1,159 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CrusherOS | Login</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    background: #101419;
+    color: white;
+    font-family: Arial, sans-serif;
+}
+
+.login-box {
+    width: 100%;
+    max-width: 410px;
+    padding: 38px;
+    background: #1b222b;
+    border: 1px solid #343e49;
+    border-radius: 16px;
+    box-shadow: 0 20px 50px #0006;
+}
+
+.logo {
+    color: #f59e0b;
+    font-size: 34px;
+    font-weight: bold;
+}
+
+.subtitle {
+    color: #9ca3af;
+    margin-bottom: 30px;
+}
+
+label {
+    display: block;
+    color: #cbd5e1;
+    font-size: 13px;
+    margin-top: 15px;
+}
+
+input {
+    width: 100%;
+    padding: 14px;
+    margin-top: 8px;
+    background: #101419;
+    color: white;
+    border: 1px solid #394452;
+    border-radius: 7px;
+}
+
+button {
+    width: 100%;
+    padding: 15px;
+    margin-top: 23px;
+    background: #f59e0b;
+    color: #111;
+    border: none;
+    border-radius: 7px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #fbbf24;
+}
+
+a {
+    color: #f59e0b;
+    text-decoration: none;
+}
+
+.message {
+    padding: 12px;
+    margin-bottom: 12px;
+    background: #402727;
+    color: #fecaca;
+    border-radius: 7px;
+    font-size: 13px;
+}
+
+.footer {
+    text-align: center;
+    color: #687583;
+    font-size: 11px;
+    margin-top: 28px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="login-box">
+
+    <div class="logo">CrusherOS</div>
+
+    <p class="subtitle">
+        Intelligent Plant Management System
+    </p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <div class="message">{{ message }}</div>
+        {% endfor %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('login') }}">
+
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <label>Email Address</label>
+
+        <input
+            type="email"
+            name="email"
+            placeholder="Enter your email"
+            required
+        >
+
+        <label>Password</label>
+
+        <input
+            type="password"
+            name="password"
+            placeholder="Enter your password"
+            required
+        >
+
+        <button type="submit">
+            LOGIN TO CRUSHEROS
+        </button>
+
+    </form>
+
+    <p style="text-align:center;color:#9ca3af;margin-top:25px;">
+        New plant?
+        <a href="{{ url_for('register') }}">
+            Register your company
+        </a>
+    </p>
+
+    <div class="footer">
+        CRUSHEROS © 2026
+    </div>
+
+</div>
+
+</body>
+</html>

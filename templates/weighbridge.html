@@ -1,0 +1,677 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>CrusherOS | Smart Weighbridge</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+.gate-link {
+    display: inline-block;
+    background: #16a34a;
+    color: white;
+    padding: 8px 12px;
+    margin-top: 5px;
+    border-radius: 5px;
+    text-decoration: none;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+body {
+    margin: 0;
+    background: #101419;
+    color: #f3f4f6;
+    font-family: Arial, sans-serif;
+}
+
+header {
+    background: #1b222b;
+    border-bottom: 1px solid #343e49;
+    padding: 18px 5%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+}
+
+.logo {
+    font-size: 25px;
+    font-weight: bold;
+    color: #f59e0b;
+}
+
+header a {
+    color: #f59e0b;
+    text-decoration: none;
+}
+
+main {
+    max-width: 1250px;
+    margin: 30px auto;
+    padding: 0 20px;
+}
+
+.heading {
+    margin-bottom: 25px;
+}
+
+.heading p {
+    color: #9ca3af;
+    margin-top: 8px;
+}
+
+.panel {
+    background: #1b222b;
+    border: 1px solid #343e49;
+    border-radius: 12px;
+    padding: 25px;
+    margin-bottom: 25px;
+}
+
+.panel h2 {
+    color: #f59e0b;
+    font-size: 19px;
+    margin: 0 0 22px;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 18px;
+}
+
+.field label {
+    display: block;
+    color: #cbd5e1;
+    font-size: 13px;
+    margin-bottom: 8px;
+}
+
+input, select {
+    width: 100%;
+    padding: 13px;
+    background: #101419;
+    color: white;
+    border: 1px solid #394452;
+    border-radius: 7px;
+    font-size: 14px;
+}
+
+input:focus, select:focus {
+    outline: 1px solid #f59e0b;
+    border-color: #f59e0b;
+}
+
+input[type="file"] {
+    padding: 10px;
+}
+
+.full {
+    grid-column: 1 / -1;
+}
+
+.net-box {
+    background: #29251e;
+    border: 1px solid #70511c;
+    border-radius: 9px;
+    padding: 20px;
+}
+
+.net-box span {
+    color: #cbd5e1;
+    font-size: 13px;
+}
+
+.net-box h2 {
+    font-size: 30px;
+    margin: 10px 0;
+}
+
+.net-box small {
+    color: #9ca3af;
+}
+
+.submit {
+    width: 100%;
+    padding: 15px;
+    background: #f59e0b;
+    color: #111827;
+    border: none;
+    border-radius: 7px;
+    font-weight: bold;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.submit:hover {
+    background: #fbbf24;
+}
+
+.submit:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.message {
+    padding: 13px;
+    margin-bottom: 15px;
+    border-radius: 7px;
+    background: #243a2c;
+    color: #86efac;
+}
+
+.message.error {
+    background: #402727;
+    color: #fecaca;
+}
+
+.table-wrap {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 1050px;
+}
+
+th, td {
+    padding: 13px;
+    text-align: left;
+    border-bottom: 1px solid #343e49;
+    font-size: 13px;
+}
+
+th {
+    color: #f59e0b;
+}
+
+td {
+    color: #d1d5db;
+}
+
+.vehicle-photo {
+    width: 65px;
+    height: 45px;
+    object-fit: cover;
+    border-radius: 5px;
+}
+
+.slip-link {
+    display: inline-block;
+    background: #f59e0b;
+    color: #111;
+    padding: 8px 12px;
+    border-radius: 5px;
+    text-decoration: none;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.empty {
+    text-align: center;
+    color: #9ca3af;
+    padding: 30px;
+}
+
+.note {
+    color: #9ca3af;
+    font-size: 12px;
+    margin-top: 7px;
+}
+
+.photo-preview {
+    display: none;
+    width: 150px;
+    max-height: 110px;
+    object-fit: cover;
+    border-radius: 8px;
+    margin-top: 10px;
+    border: 1px solid #394452;
+}
+
+.no-options {
+    color: #fca5a5;
+    background: #402727;
+    padding: 12px;
+    border-radius: 7px;
+    font-size: 13px;
+}
+
+@media(max-width: 650px) {
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .full {
+        grid-column: auto;
+    }
+
+    header {
+        flex-wrap: wrap;
+    }
+
+    .panel {
+        padding: 17px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <div>
+        <div class="logo">CrusherOS</div>
+        <small style="color:#9ca3af;">
+            SMART WEIGHBRIDGE MANAGEMENT
+        </small>
+    </div>
+
+    <a href="{{ url_for('dashboard') }}">← Dashboard</a>
+</header>
+
+<main>
+
+    <div class="heading">
+        <h1>Smart Weighbridge</h1>
+        <p>
+            {{ company.name }} |
+            Vehicle weighing and digital records
+        </p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <div class="message {% if category == 'error' %}error{% endif %}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endwith %}
+
+    <section class="panel">
+
+        <h2>+ New Weighment Entry</h2>
+
+        {% if not vehicles or not parties or not materials %}
+
+            <div class="no-options">
+                Before recording a weighment, register at least one
+                vehicle, one customer and one inventory material.
+                <br><br>
+
+                {% if not vehicles %}
+                    <a href="{{ url_for('vehicles') }}" style="color:#fbbf24;">
+                        Register Vehicle
+                    </a>
+                {% endif %}
+
+                {% if not parties %}
+                    <br>
+                    <a href="{{ url_for('parties') }}" style="color:#fbbf24;">
+                        Add Customer
+                    </a>
+                {% endif %}
+
+                {% if not materials %}
+                    <br>
+                    <a href="{{ url_for('inventory') }}" style="color:#fbbf24;">
+                        Add Inventory Material
+                    </a>
+                {% endif %}
+            </div>
+
+        {% else %}
+
+        <form method="POST"
+              action="{{ url_for('weighbridge') }}"
+              enctype="multipart/form-data"
+              id="weighmentForm">
+
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token() }}">
+
+            <div class="form-grid">
+
+                <div class="field">
+                    <label>Registered Vehicle</label>
+
+                    <select name="vehicle_number" required>
+                        <option value="">Select Vehicle</option>
+
+                        {% for vehicle in vehicles %}
+                            <option value="{{ vehicle.vehicle_number }}">
+                                {{ vehicle.vehicle_number }}
+                                — {{ vehicle.vehicle_type }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label>Party / Customer</label>
+
+                    <select name="party_name" required>
+                        <option value="">Select Customer</option>
+
+                        {% for party in parties %}
+                            <option value="{{ party.name }}">
+                                {{ party.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label>Material</label>
+
+                    <select name="material" required>
+                        <option value="">Select Material</option>
+
+                        {% for material in materials %}
+                            <option value="{{ material.material_name }}">
+                                {{ material.material_name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label>Vehicle Photo</label>
+
+                    <input
+                        type="file"
+                        name="vehicle_photo"
+                        id="vehiclePhoto"
+                        accept=".jpg,.jpeg,.png,.webp"
+                        required
+                    >
+
+                    <div class="note">
+                        JPG, JPEG, PNG or WEBP. Maximum 5 MB.
+                    </div>
+
+                    <img
+                        id="photoPreview"
+                        class="photo-preview"
+                        alt="Vehicle photo preview"
+                    >
+                </div>
+
+                <div class="field">
+                    <label>Gross Weight (KG)</label>
+
+                    <input
+                        type="number"
+                        id="gross"
+                        name="gross_weight"
+                        min="0.01"
+                        step="0.01"
+                        placeholder="Example: 35000"
+                        required
+                    >
+                </div>
+
+                <div class="field">
+                    <label>Tare Weight (KG)</label>
+
+                    <input
+                        type="number"
+                        id="tare"
+                        name="tare_weight"
+                        min="0"
+                        step="0.01"
+                        placeholder="Example: 12000"
+                        required
+                    >
+                </div>
+
+                <div class="net-box full">
+                    <span>NET MATERIAL WEIGHT</span>
+
+                    <h2 id="net">0.00 KG</h2>
+
+                    <small id="tonnes">0.000 MT</small>
+                </div>
+
+                <div class="full">
+                    <button class="submit" type="submit" id="saveButton">
+                        SAVE WEIGHMENT RECORD
+                    </button>
+                </div>
+
+            </div>
+
+        </form>
+
+        {% endif %}
+
+    </section>
+
+    <section class="panel">
+
+        <h2>Recent Weighment Records</h2>
+
+        <div class="table-wrap">
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Date & Time</th>
+                        <th>Vehicle</th>
+                        <th>Photo</th>
+                        <th>Party</th>
+                        <th>Material</th>
+                        <th>Gross KG</th>
+                        <th>Tare KG</th>
+                        <th>Net KG</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for item in records %}
+
+                    <tr>
+                        <td>#{{ item.id }}</td>
+
+                        <td>
+                            {{ item.created_at.strftime('%d-%m-%Y %H:%M') }}
+                        </td>
+
+                        <td>{{ item.vehicle_number }}</td>
+
+                        <td>
+                            <a href="{{ url_for('uploaded_file', filename=item.vehicle_photo) }}"
+                               target="_blank">
+                                <img
+                                    class="vehicle-photo"
+                                    src="{{ url_for('uploaded_file', filename=item.vehicle_photo) }}"
+                                    alt="Vehicle photo"
+                                    loading="lazy"
+                                >
+                            </a>
+                        </td>
+
+                        <td>{{ item.party_name }}</td>
+
+                        <td>{{ item.material }}</td>
+
+                        <td>{{ "%.2f"|format(item.gross_weight) }}</td>
+
+                        <td>{{ "%.2f"|format(item.tare_weight) }}</td>
+
+                        <td style="color:#4ade80;font-weight:bold;">
+                            {{ "%.2f"|format(item.net_weight) }}
+                        </td>
+<td>
+    <a
+        class="slip-link"
+.gate-link {
+    display: inline-block;
+    background: #16a34a;
+    color: white;
+    padding: 8px 12px;
+    margin-top: 5px;
+    border-radius: 5px;
+    text-decoration: none;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+
+                        <td>
+                            <a
+                                class="slip-link"
+                                href="{{ url_for('weighment_slip', record_id=item.id) }}"
+                                target="_blank"
+                            >
+                                PRINT SLIP
+                            </a>
+
+                            <a
+                                class="gate-link"
+                                href="{{ url_for('gate_pass', record_id=item.id) }}"
+                                target="_blank"
+                            >
+                                GATE PASS
+                            </a>
+
+                            <a
+                                class="gate-link"
+                                href="{{ url_for('create_delivery', weighment_id=item.id) }}"
+                            >
+                                🚚 CREATE DELIVERY
+                            </a>
+
+                            <a
+                                class="gate-link"
+                                href="{{ url_for('create_invoice', weighment_id=item.id) }}"
+                            >
+                                🧾 CREATE INVOICE
+                            </a>
+                        </td>
+
+
+
+                    </tr>
+
+                    {% else %}
+
+                    <tr>
+                        <td colspan="10" class="empty">
+                            No weighment records yet.
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+            </table>
+
+        </div>
+
+    </section>
+
+</main>
+
+<script>
+const gross = document.getElementById("gross");
+const tare = document.getElementById("tare");
+const net = document.getElementById("net");
+const tonnes = document.getElementById("tonnes");
+
+function calculateWeight() {
+
+    const g = parseFloat(gross.value) || 0;
+    const t = parseFloat(tare.value) || 0;
+
+    if (g > t && g > 0) {
+
+        const result = g - t;
+
+        net.textContent = result.toFixed(2) + " KG";
+        tonnes.textContent = (result / 1000).toFixed(3) + " MT";
+
+    } else {
+
+        net.textContent = "0.00 KG";
+        tonnes.textContent = "0.000 MT";
+
+    }
+}
+
+gross.addEventListener("input", calculateWeight);
+tare.addEventListener("input", calculateWeight);
+
+
+// Vehicle photo preview and file size check
+const vehiclePhoto = document.getElementById("vehiclePhoto");
+const photoPreview = document.getElementById("photoPreview");
+
+vehiclePhoto.addEventListener("change", function() {
+
+    const file = this.files[0];
+
+    if (!file) {
+        photoPreview.style.display = "none";
+        return;
+    }
+
+    const allowedTypes = [
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+        alert("Please select a JPG, PNG or WEBP image.");
+        this.value = "";
+        photoPreview.style.display = "none";
+        return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+        alert("Photo must be 5 MB or smaller.");
+        this.value = "";
+        photoPreview.style.display = "none";
+        return;
+    }
+
+    photoPreview.src = URL.createObjectURL(file);
+    photoPreview.style.display = "block";
+});
+
+
+// Prevent accidental invalid weight submission
+document.getElementById("weighmentForm")?.addEventListener(
+    "submit",
+    function(event) {
+
+        const g = parseFloat(gross.value);
+        const t = parseFloat(tare.value);
+
+        if (!Number.isFinite(g) || !Number.isFinite(t) || g <= t) {
+            event.preventDefault();
+            alert("Gross weight must be greater than tare weight.");
+            return;
+        }
+
+        const saveButton = document.getElementById("saveButton");
+        saveButton.disabled = true;
+        saveButton.textContent = "SAVING WEIGHMENT...";
+    }
+);
+</script>
+
+</body>
+</html>

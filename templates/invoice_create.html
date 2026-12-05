@@ -1,0 +1,126 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Create Invoice | CrusherOS</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    padding: 25px;
+    background: #101419;
+    color: #f3f4f6;
+    font-family: Arial, sans-serif;
+}
+
+.container {
+    max-width: 650px;
+    margin: 35px auto;
+    padding: 28px;
+    background: #1b222b;
+    border: 1px solid #303944;
+    border-radius: 14px;
+}
+
+h1 { color: #f59e0b; }
+
+.info {
+    background: #252e39;
+    padding: 15px;
+    border-radius: 8px;
+    line-height: 1.9;
+    margin: 20px 0;
+}
+
+label {
+    display: block;
+    margin: 18px 0 8px;
+}
+
+input {
+    width: 100%;
+    padding: 13px;
+    background: #101419;
+    color: white;
+    border: 1px solid #46515e;
+    border-radius: 7px;
+    font-size: 16px;
+}
+
+button {
+    width: 100%;
+    padding: 14px;
+    margin-top: 25px;
+    background: #f59e0b;
+    color: #101419;
+    border: none;
+    border-radius: 7px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+a {
+    display: inline-block;
+    margin-top: 20px;
+    color: #f59e0b;
+    text-decoration: none;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+    <h1>🧾 Create Invoice</h1>
+    <p>CrusherOS — Billing Management</p>
+
+    <div class="info">
+        <strong>Weighment ID:</strong> #{{ record.id }}<br>
+        <strong>Vehicle:</strong> {{ record.vehicle_number }}<br>
+        <strong>Party:</strong> {{ record.party_name }}<br>
+        <strong>Material:</strong> {{ record.material }}<br>
+        <strong>Net Weight:</strong> {{ record.net_weight }} KG<br>
+        <strong>Quantity:</strong> {{ "%.3f"|format(record.net_weight / 1000) }} MT
+    </div>
+
+    <form method="POST">
+
+        <input type="hidden" name="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <label>Rate Per Tonne (₹)</label>
+        <input
+            type="number"
+            name="rate_per_tonne"
+            min="0.01"
+            step="0.01"
+            placeholder="Example: 1200"
+            required
+        >
+
+        <label>GST Percentage (%)</label>
+        <input
+            type="number"
+            name="gst_percent"
+            min="0"
+            max="100"
+            step="0.01"
+            value="0"
+            required
+        >
+
+        <button type="submit">GENERATE INVOICE</button>
+
+    </form>
+
+    <a href="{{ url_for('billing_management') }}">
+        ← Back to Billing
+    </a>
+
+</div>
+</body>
+</html>

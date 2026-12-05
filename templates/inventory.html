@@ -1,0 +1,243 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CrusherOS | Inventory Management</title>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#101419;color:#f3f4f6;font-family:Arial,sans-serif;padding:22px}
+.container{max-width:1250px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap;margin-bottom:25px}
+h1{color:#f59e0b;margin-bottom:8px}
+h2{margin-bottom:18px}
+a{color:#fbbf24;text-decoration:none}
+.panel{background:#1b222b;border:1px solid #303945;border-radius:12px;padding:20px;margin-bottom:20px}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:15px;margin-bottom:20px}
+.stat{background:#202a35;padding:20px;border-radius:10px;border:1px solid #303945}
+.stat small{display:block;color:#9ca3af;margin-bottom:10px}
+.stat strong{font-size:25px;color:#f59e0b}
+.forms{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+label{display:block;color:#d1d5db;font-size:13px;margin:12px 0 7px}
+input,select,textarea{width:100%;padding:12px;background:#111820;color:white;border:1px solid #3b4654;border-radius:7px}
+textarea{min-height:75px;resize:vertical}
+button{padding:12px 18px;background:#f59e0b;border:0;border-radius:7px;font-weight:bold;cursor:pointer;margin-top:15px}
+.table-wrap{overflow-x:auto}
+table{width:100%;min-width:700px;border-collapse:collapse}
+th,td{padding:13px;text-align:left;border-bottom:1px solid #303945;font-size:13px}
+th{color:#fbbf24}
+.low{color:#fca5a5;font-weight:bold}
+.good{color:#4ade80;font-weight:bold}
+.actions{display:flex;gap:12px;flex-wrap:wrap;margin:15px 0}
+.actions a{padding:10px 14px;border:1px solid #3b4654;border-radius:7px}
+.empty{text-align:center;color:#9ca3af;padding:20px}
+button:hover{background:#fbbf24}
+@media(max-width:600px){body{padding:12px}.panel{padding:14px}}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+    <div>
+        <h1>Inventory Management</h1>
+        <p style="color:#9ca3af">
+            {{ company.name }} · CrusherOS
+        </p>
+    </div>
+
+    <div class="actions">
+        <a href="{{ url_for('dashboard') }}">← Dashboard</a>
+        <a href="{{ url_for('inventory_history') }}">📊 Advanced Stock History</a>
+    </div>
+</header>
+
+<section class="summary">
+    <div class="stat">
+        <small>Total Available Stock</small>
+        <strong>{{ "%.2f"|format(total_stock) }} MT</strong>
+    </div>
+
+    <div class="stat">
+        <small>Total Materials</small>
+        <strong>{{ materials|length }}</strong>
+    </div>
+
+    <div class="stat">
+        <small>Low Stock Materials</small>
+        <strong>{{ stock_rows|selectattr('is_low_stock')|list|length }}</strong>
+    </div>
+</section>
+
+<div class="forms">
+
+<section class="panel">
+    <h2>➕ Add New Material</h2>
+
+    <form method="POST" action="{{ url_for('inventory') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="add_material">
+
+        <label>Material Name</label>
+        <input type="text" name="material_name"
+               placeholder="Example: 20mm Aggregate" required>
+
+        <label>Opening Stock (MT)</label>
+        <input type="number" name="opening_stock_mt"
+               step="0.01" min="0" value="0" required>
+
+        <button type="submit">Add Material</button>
+    </form>
+</section>
+
+<section class="panel">
+    <h2>📦 Record Stock Movement</h2>
+
+    <form method="POST" action="{{ url_for('inventory') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="stock_movement">
+
+        <label>Select Material</label>
+        <select name="material_id" required>
+            <option value="">Select Material</option>
+            {% for material in materials %}
+            <option value="{{ material.id }}">
+                {{ material.material_name }}
+            </option>
+            {% endfor %}
+        </select>
+
+        <label>Movement Type</label>
+        <select name="movement_type" required>
+            <option value="in">Stock In</option>
+            <option value="out">Stock Out</option>
+        </select>
+
+        <label>Quantity (MT)</label>
+        <input type="number" name="quantity_mt"
+               step="0.01" min="0.01" required>
+
+        <label>Notes</label>
+        <textarea name="notes"
+                  placeholder="Optional notes"></textarea>
+
+        <button type="submit">Save Stock Movement</button>
+    </form>
+</section>
+
+</div>
+
+<section class="panel">
+    <h2>📊 Current Stock Balance</h2>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Material</th>
+                    <th>Opening Stock</th>
+                    <th>Stock In</th>
+                    <th>Stock Out</th>
+                    <th>Available Stock</th>
+                    <th>Minimum Stock</th>
+                    <th>Status</th>
+                    <th>Settings</th>
+                </tr>
+            </thead>
+
+            <tbody>
+            {% for row in stock_rows %}
+                <tr>
+                    <td>{{ row.material.material_name }}</td>
+                    <td>{{ "%.2f"|format(row.material.opening_stock_mt) }} MT</td>
+                    <td>{{ "%.2f"|format(row.stock_in) }} MT</td>
+                    <td>{{ "%.2f"|format(row.stock_out) }} MT</td>
+                    <td><strong>{{ "%.2f"|format(row.available_stock) }} MT</strong></td>
+                    <td>{{ "%.2f"|format(row.min_stock_mt) }} MT</td>
+
+                    <td>
+                        {% if row.is_low_stock %}
+                            <span class="low">LOW STOCK</span>
+                        {% else %}
+                            <span class="good">AVAILABLE</span>
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        <a href="{{ url_for('inventory_stock_setting', material_id=row.material.id) }}">
+                            ⚙️ Settings
+                        </a>
+                    </td>
+                </tr>
+            {% else %}
+                <tr>
+                    <td colspan="8" class="empty">
+                        No materials added yet. Add your first material above.
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="panel">
+    <h2>🕘 Recent Stock Movements</h2>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Date & Time</th>
+                    <th>Material</th>
+                    <th>Movement</th>
+                    <th>Quantity</th>
+                    <th>Recorded By</th>
+                    <th>Notes</th>
+                </tr>
+            </thead>
+
+            <tbody>
+            {% for item in recent_movements %}
+                <tr>
+                    <td>{{ item.created_at.strftime("%d-%m-%Y %H:%M") }}</td>
+                    <td>{{ item.material.material_name }}</td>
+                    <td>
+                        {% if item.movement_type == "in" %}
+                            <span class="good">STOCK IN</span>
+                        {% else %}
+                            <span class="low">STOCK OUT</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ "%.2f"|format(item.quantity_mt) }} MT</td>
+                    <td>{{ item.user.full_name if item.user else "—" }}</td>
+                    <td>{{ item.notes or "—" }}</td>
+                </tr>
+            {% else %}
+                <tr>
+                    <td colspan="6" class="empty">
+                        No stock movements recorded yet.
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="actions">
+        <a href="{{ url_for('inventory_history') }}">
+            View All Stock History →
+        </a>
+    </div>
+</section>
+
+<footer style="text-align:center;color:#6b7280;padding:20px">
+    CrusherOS © 2026
+</footer>
+
+</div>
+</body>
+</html>

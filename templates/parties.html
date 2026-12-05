@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CrusherOS | Parties</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101419;color:#f3f4f6;font-family:Arial,sans-serif}
+.wrap{max-width:1150px;margin:32px auto;padding:0 18px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{margin:0;color:#f59e0b}.muted{color:#9ca3af}.panel{background:#1b222b;border:1px solid #303946;border-radius:14px;padding:20px;margin-top:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+input,textarea{width:100%;padding:12px;border-radius:8px;border:1px solid #3a4654;background:#101419;color:#fff;margin-top:6px}
+label{font-size:13px;color:#cbd5e1}button,.btn{display:inline-block;background:#f59e0b;color:#111827;border:0;padding:11px 16px;border-radius:8px;font-weight:bold;text-decoration:none;cursor:pointer}
+table{width:100%;border-collapse:collapse;margin-top:12px}th,td{text-align:left;padding:12px;border-bottom:1px solid #303946}th{color:#f59e0b}
+a{color:#fbbf24;text-decoration:none}.stat{font-size:26px;font-weight:bold;margin-top:8px}.flash{padding:10px;margin-top:10px;border-radius:8px;background:#303946}
+.table-wrap{overflow-x:auto}
+@media(max-width:600px){.panel{padding:14px}th,td{padding:9px;font-size:13px}}
+</style>
+</head>
+<body><main class="wrap">
+<div class="top"><div><h1>Party & Customer Management</h1><p class="muted">{{ company.name }} · CrusherOS</p></div><a class="btn" href="{{ url_for('dashboard') }}">Dashboard</a></div>
+{% with messages = get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="flash">{{ message }}</div>{% endfor %}{% endwith %}
+<div class="grid">
+<section class="panel"><div class="muted">Total Parties</div><div class="stat">{{ total_parties }}</div></section>
+<section class="panel"><div class="muted">Calculated Outstanding</div><div class="stat">₹{{ '%.2f'|format(total_outstanding) }}</div></section>
+</div>
+<section class="panel">
+<h2>Add New Party</h2>
+<form method="POST" action="{{ url_for('parties') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="grid">
+<div><label>Party / Customer Name *</label><input name="name" maxlength="150" required></div>
+<div><label>Phone Number</label><input name="phone" maxlength="20" inputmode="tel"></div>
+<div><label>GST Number</label><input name="gst_number" maxlength="20"></div>
+<div><label>Credit Limit (₹)</label><input name="credit_limit" type="number" min="0" step="0.01" value="0"></div>
+<div><label>Opening Balance (₹)</label><input name="opening_balance" type="number" step="0.01" value="0"></div>
+<div><label>Address</label><input name="address" maxlength="300"></div>
+</div><p><button type="submit">Save Party</button></p>
+</form></section>
+<section class="panel"><h2>Party Directory</h2><div class="table-wrap"><table>
+<thead><tr><th>Party</th><th>Phone</th><th>Credit Limit</th><th>Billed</th><th>Paid</th><th>Outstanding</th><th></th></tr></thead>
+<tbody>{% for row in party_rows %}<tr>
+<td>{{ row.party.name }}</td><td>{{ row.party.phone or '—' }}</td>
+<td>₹{{ '%.2f'|format(row.party.credit_limit) }}</td>
+<td>₹{{ '%.2f'|format(row.billed_total) }}</td><td>₹{{ '%.2f'|format(row.paid_total) }}</td>
+<td>₹{{ '%.2f'|format(row.outstanding) }}</td>
+<td><a href="{{ url_for('party_detail', party_id=row.party.id) }}">View details</a></td>
+</tr>{% else %}<tr><td colspan="7" class="muted">No parties added yet.</td></tr>{% endfor %}</tbody>
+</table></div>
+<p class="muted">Outstanding = opening balance + linked billed invoices − payment entries. Existing weighment records are matched by party name.</p>
+</section>
+</main>
+</body>
+</html>

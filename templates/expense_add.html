@@ -1,0 +1,157 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Add Expense | CrusherOS</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    padding: 25px;
+    background: #101419;
+    color: #f3f4f6;
+    font-family: Arial, sans-serif;
+}
+
+.container {
+    max-width: 650px;
+    margin: 40px auto;
+}
+
+.card {
+    background: #1b222b;
+    border: 1px solid #303944;
+    border-radius: 12px;
+    padding: 28px;
+}
+
+h1 { color: #f59e0b; }
+
+label {
+    display: block;
+    margin: 17px 0 7px;
+    color: #d1d5db;
+}
+
+input, select, textarea {
+    width: 100%;
+    padding: 12px;
+    background: #101419;
+    border: 1px solid #46515e;
+    color: white;
+    border-radius: 6px;
+}
+
+textarea {
+    min-height: 85px;
+    resize: vertical;
+}
+
+button, .back {
+    display: inline-block;
+    margin-top: 22px;
+    padding: 12px 18px;
+    border: 0;
+    border-radius: 6px;
+    background: #f59e0b;
+    color: #101419;
+    font-weight: bold;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.back {
+    background: #303944;
+    color: white;
+    margin-left: 8px;
+}
+
+.flash {
+    padding: 12px;
+    background: #78350f;
+    border-radius: 6px;
+    margin-bottom: 12px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<div class="card">
+
+    <h1>💸 Add New Expense</h1>
+    <p>CrusherOS — Expense Management</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <div class="flash">{{ message }}</div>
+        {% endfor %}
+    {% endwith %}
+
+    <form method="POST">
+
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <label>Expense Category</label>
+        <select name="category" required>
+            <option value="">Select Category</option>
+            <option value="Fuel">Fuel</option>
+            <option value="Electricity">Electricity</option>
+            <option value="Labour">Labour</option>
+            <option value="Maintenance">Maintenance</option>
+            <option value="Transport">Transport</option>
+            <option value="Other">Other</option>
+        </select>
+
+        <label>Description</label>
+        <textarea
+            name="description"
+            maxlength="250"
+            required
+            placeholder="Enter expense details"
+        ></textarea>
+
+        <label>Amount (₹)</label>
+        <input
+            type="number"
+            name="amount"
+            min="0.01"
+            step="0.01"
+            required
+            placeholder="Enter amount"
+        >
+
+        <label>Payment Method</label>
+        <select name="payment_method" required>
+            <option value="Cash">Cash</option>
+            <option value="UPI">UPI</option>
+            <option value="Bank Transfer">Bank Transfer</option>
+            <option value="Cheque">Cheque</option>
+        </select>
+
+        <label>Expense Date</label>
+        <input
+            type="date"
+            name="expense_date"
+            value="{{ '' }}"
+            required
+        >
+
+        <button type="submit">SAVE EXPENSE</button>
+
+        <a class="back" href="{{ url_for('expense_management') }}">
+            CANCEL
+        </a>
+
+    </form>
+
+</div>
+</div>
+
+</body>
+</html>

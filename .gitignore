@@ -1,0 +1,35 @@
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Python environment and cache
+venv/
+__pycache__/
+*.py[cod]
+
+# All database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Local backup copies
+app - Copy.py
+app_before_*.py
+app_*_backup.py
+app_stage*_backup.py
+
+# Uploads and logs
+uploads/*
+!uploads/.gitkeep
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
+# Historical phase archives
+z/
+gate_pass_verify_phase12_backup.html
+templates/billing (2).html
+# Old template backups
+templates/*_backup.html

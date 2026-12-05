@@ -1,0 +1,351 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Weighment Slip | CrusherOS</title>
+
+<style>
+* { box-sizing:border-box; }
+
+body {
+    background:#eef0f3;
+    color:#222;
+    font-family:Arial,sans-serif;
+    margin:0;
+    padding:25px;
+}
+
+.actions {
+    max-width:800px;
+    margin:0 auto 15px;
+    display:flex;
+    justify-content:flex-end;
+    gap:10px;
+}
+
+button {
+    padding:12px 20px;
+    background:#f59e0b;
+    border:0;
+    border-radius:5px;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+.back {
+    background:#26313d;
+    color:white;
+}
+
+.slip {
+    max-width:800px;
+    margin:auto;
+    background:white;
+    padding:35px;
+    border:1px solid #d1d5db;
+}
+
+.header {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    border-bottom:3px solid #f59e0b;
+    padding-bottom:20px;
+    gap:15px;
+}
+
+.brand {
+    color:#d88900;
+    font-size:30px;
+    font-weight:bold;
+}
+
+.subtitle {
+    color:#64748b;
+    font-size:12px;
+    margin-top:5px;
+}
+
+.slip-title {
+    text-align:right;
+}
+
+.slip-title h2 {
+    margin:0;
+    font-size:21px;
+}
+
+.slip-number {
+    color:#d88900;
+    font-weight:bold;
+    margin-top:8px;
+}
+
+.company {
+    margin:25px 0;
+    padding:15px;
+    background:#f8fafc;
+    border:1px solid #e2e8f0;
+}
+
+.company h3 {
+    margin:0 0 8px;
+}
+
+.section-title {
+    font-size:14px;
+    background:#273341;
+    color:white;
+    padding:10px;
+    margin-top:22px;
+}
+
+.details {
+    width:100%;
+    border-collapse:collapse;
+}
+
+.details td {
+    border:1px solid #e2e8f0;
+    padding:12px;
+    font-size:13px;
+}
+
+.details td:first-child {
+    background:#f8fafc;
+    font-weight:bold;
+    width:38%;
+}
+
+.vehicle {
+    display:flex;
+    align-items:center;
+    gap:20px;
+    padding:15px;
+    border:1px solid #e2e8f0;
+}
+
+.vehicle img {
+    width:150px;
+    height:105px;
+    object-fit:cover;
+    border-radius:5px;
+}
+
+.weight-table {
+    width:100%;
+    border-collapse:collapse;
+}
+
+.weight-table th,
+.weight-table td {
+    border:1px solid #dbe1e8;
+    padding:14px;
+    text-align:center;
+}
+
+.weight-table th {
+    background:#f8fafc;
+}
+
+.net {
+    background:#fff7e6;
+    font-size:20px;
+    font-weight:bold;
+    color:#a16207;
+}
+
+.signatures {
+    display:flex;
+    justify-content:space-between;
+    gap:30px;
+    margin-top:65px;
+}
+
+.signatures div {
+    width:45%;
+    border-top:1px solid #333;
+    text-align:center;
+    padding-top:10px;
+    font-size:12px;
+}
+
+.footer {
+    text-align:center;
+    border-top:1px solid #ddd;
+    padding-top:15px;
+    margin-top:35px;
+    font-size:11px;
+    color:#64748b;
+}
+
+@media print {
+    @page {
+        size:A4;
+        margin:12mm;
+    }
+
+    body {
+        background:white;
+        padding:0;
+    }
+
+    .actions {
+        display:none;
+    }
+
+    .slip {
+        border:none;
+        padding:10px;
+    }
+}
+
+@media(max-width:550px) {
+    body { padding:10px; }
+    .slip { padding:15px; }
+    .header { flex-wrap:wrap; }
+    .vehicle { flex-wrap:wrap; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="actions">
+    <button class="back" onclick="history.back()">Back</button>
+    <button onclick="window.print()">PRINT / SAVE PDF</button>
+</div>
+
+<main class="slip">
+
+    <header class="header">
+
+        <div>
+            <div class="brand">CrusherOS</div>
+            <div class="subtitle">
+                INTELLIGENT PLANT MANAGEMENT SYSTEM
+            </div>
+        </div>
+
+        <div class="slip-title">
+            <h2>WEIGHMENT SLIP</h2>
+
+            <div class="slip-number">
+                SLIP NO: W-{{ "%06d"|format(record.id) }}
+            </div>
+        </div>
+
+    </header>
+
+    <section class="company">
+        <h3>{{ company.name }}</h3>
+        <div>{{ company.plant_type }}</div>
+        <small>Official Weighment Record</small>
+    </section>
+
+    <div class="section-title">WEIGHMENT INFORMATION</div>
+
+    <table class="details">
+
+        <tr>
+            <td>Slip Number</td>
+            <td>W-{{ "%06d"|format(record.id) }}</td>
+        </tr>
+
+        <tr>
+            <td>Date & Time</td>
+            <td>{{ record.created_at.strftime('%d-%m-%Y %I:%M %p') }}</td>
+        </tr>
+
+        <tr>
+            <td>Vehicle Number</td>
+            <td><strong>{{ record.vehicle_number }}</strong></td>
+        </tr>
+
+        <tr>
+            <td>Party / Customer</td>
+            <td>{{ record.party_name }}</td>
+        </tr>
+
+        <tr>
+            <td>Material</td>
+            <td>{{ record.material }}</td>
+        </tr>
+
+        <tr>
+            <td>Recorded By</td>
+            <td>{{ record.user_id }}</td>
+        </tr>
+
+    </table>
+
+    <div class="section-title">VEHICLE PHOTOGRAPH</div>
+
+    <div class="vehicle">
+        <img
+            src="{{ url_for('uploaded_file', filename=record.vehicle_photo) }}"
+            alt="Vehicle photograph"
+        >
+
+        <div>
+            <strong>{{ record.vehicle_number }}</strong>
+            <p>Vehicle photograph attached to weighment record.</p>
+        </div>
+    </div>
+
+    <div class="section-title">WEIGHT DETAILS</div>
+
+    <table class="weight-table">
+
+        <thead>
+            <tr>
+                <th>Weight Type</th>
+                <th>Weight (KG)</th>
+                <th>Weight (MT)</th>
+            </tr>
+        </thead>
+
+        <tbody>
+
+            <tr>
+                <td>Gross Weight</td>
+                <td>{{ "%.2f"|format(record.gross_weight) }}</td>
+                <td>{{ "%.3f"|format(record.gross_weight / 1000) }}</td>
+            </tr>
+
+            <tr>
+                <td>Tare Weight</td>
+                <td>{{ "%.2f"|format(record.tare_weight) }}</td>
+                <td>{{ "%.3f"|format(record.tare_weight / 1000) }}</td>
+            </tr>
+
+            <tr class="net">
+                <td>NET WEIGHT</td>
+                <td>{{ "%.2f"|format(record.net_weight) }}</td>
+                <td>{{ "%.3f"|format(record.net_weight / 1000) }}</td>
+            </tr>
+
+        </tbody>
+
+    </table>
+
+    <div class="signatures">
+
+        <div>Weighbridge Operator</div>
+        <div>Driver / Customer Signature</div>
+
+    </div>
+
+    <footer class="footer">
+        Generated by CrusherOS | Intelligent Plant Management System
+        <br>
+        This slip represents the recorded weighment entry.
+    </footer>
+
+</main>
+
+</body>
+</html>

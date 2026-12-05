@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CrusherOS | Vehicle History</title>
+<style>
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:#101419; color:#f3f4f6; font-family:Arial,sans-serif; padding:24px; }
+.container { max-width:1150px; margin:auto; }
+header { display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:24px; }
+h1 { color:#f59e0b; margin-bottom:7px; }
+a { color:#fbbf24; text-decoration:none; }
+a:hover { text-decoration:underline; }
+.muted { color:#9ca3af; }
+.panel { background:#1b222b; border:1px solid #303945; border-radius:12px; padding:20px; margin-bottom:20px; }
+.details, .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:14px; }
+.detail, .stat { background:#202a35; border:1px solid #303945; border-radius:9px; padding:16px; min-width:0; }
+small { display:block; color:#9ca3af; margin-bottom:8px; }
+strong { overflow-wrap:anywhere; }
+.stat strong { display:block; color:#f59e0b; font-size:25px; margin-top:5px; }
+h2 { font-size:19px; margin-bottom:16px; }
+.table-wrap { overflow-x:auto; }
+table { width:100%; min-width:780px; border-collapse:collapse; }
+th, td { text-align:left; padding:12px; border-bottom:1px solid #303945; white-space:nowrap; }
+th { color:#fbbf24; font-size:13px; }
+td { font-size:13px; }
+.empty { color:#9ca3af; padding:18px 10px; }
+.actions { display:flex; gap:12px; flex-wrap:wrap; }
+@media(max-width:600px) { body { padding:13px; } .panel { padding:15px; } }
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+  <div>
+    <h1>{{ vehicle.vehicle_number }}</h1>
+    <p class="muted">{{ company.name }} · Vehicle Profile</p>
+  </div>
+  <div class="actions">
+    <a href="{{ url_for('vehicles') }}">← Back to Vehicles</a>
+    <a href="{{ url_for('dashboard') }}">Dashboard</a>
+  </div>
+</header>
+
+<section class="panel">
+  <h2>Vehicle Information</h2>
+  <div class="details">
+    <div class="detail"><small>Vehicle Number</small><strong>{{ vehicle.vehicle_number }}</strong></div>
+    <div class="detail"><small>Vehicle Type</small><strong>{{ vehicle.vehicle_type }}</strong></div>
+    <div class="detail"><small>Owner Name</small><strong>{{ vehicle.owner_name }}</strong></div>
+    <div class="detail"><small>Phone</small><strong>{{ vehicle.phone or "Not provided" }}</strong></div>
+    <div class="detail"><small>Registered On</small><strong>{{ vehicle.created_at.strftime("%d-%m-%Y") }}</strong></div>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Vehicle Trip Statistics</h2>
+  <div class="stats">
+    <div class="stat"><small>Total Trips</small><strong>{{ total_trips }}</strong></div>
+    <div class="stat"><small>Total Material</small><strong>{{ "%.2f"|format(total_tonnes) }} MT</strong></div>
+    <div class="stat"><small>Total Net Weight</small><strong>{{ "%.2f"|format(total_net_weight) }} kg</strong></div>
+    <div class="stat"><small>Last Visit</small><strong style="font-size:17px">{{ last_visit.strftime("%d-%m-%Y %H:%M") if last_visit else "No visits yet" }}</strong></div>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Complete Weighment History ({{ total_trips }})</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Date & Time</th><th>Party</th><th>Material</th>
+          <th>Gross (kg)</th><th>Tare (kg)</th><th>Net (kg)</th><th>Digital Slip</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for record in history %}
+        <tr>
+          <td>{{ record.created_at.strftime("%d-%m-%Y %H:%M") }}</td>
+          <td>{{ record.party_name }}</td>
+          <td>{{ record.material }}</td>
+          <td>{{ "%.2f"|format(record.gross_weight) }}</td>
+          <td>{{ "%.2f"|format(record.tare_weight) }}</td>
+          <td>{{ "%.2f"|format(record.net_weight) }}</td>
+          <td><a href="{{ url_for('weighment_slip', record_id=record.id) }}">View Slip</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="empty">No weighment history found for this vehicle yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+</div>
+</body>
+</html>

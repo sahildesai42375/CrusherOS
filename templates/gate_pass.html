@@ -1,0 +1,273 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CrusherOS | Digital Gate Pass</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 30px;
+    background: #101419;
+    color: #f3f4f6;
+    font-family: Arial, sans-serif;
+}
+
+.pass-card {
+    max-width: 850px;
+    margin: auto;
+    padding: 30px;
+    background: #1b222b;
+    border: 1px solid #394452;
+    border-radius: 14px;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    border-bottom: 2px solid #f59e0b;
+    padding-bottom: 20px;
+}
+
+.logo {
+    color: #f59e0b;
+    font-size: 28px;
+    font-weight: bold;
+}
+
+.subtitle {
+    color: #9ca3af;
+    margin-top: 6px;
+}
+
+.pass-number {
+    color: #f59e0b;
+    font-size: 20px;
+    font-weight: bold;
+}
+
+h2 {
+    color: #f59e0b;
+    margin-top: 28px;
+}
+
+.details {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+}
+
+.item {
+    background: #101419;
+    padding: 15px;
+    border-radius: 8px;
+}
+
+.item small {
+    display: block;
+    color: #9ca3af;
+    margin-bottom: 7px;
+}
+
+.item strong {
+    font-size: 16px;
+    overflow-wrap: anywhere;
+}
+
+.qr-section {
+    text-align: center;
+    margin-top: 30px;
+    padding: 20px;
+    background: white;
+    color: #111827;
+    border-radius: 10px;
+}
+
+.qr-section img {
+    width: 170px;
+    height: 170px;
+}
+
+.footer {
+    margin-top: 30px;
+    padding-top: 15px;
+    border-top: 1px solid #394452;
+    color: #9ca3af;
+    text-align: center;
+    font-size: 13px;
+}
+
+.actions {
+    text-align: center;
+    margin-top: 25px;
+}
+
+button, .back-link {
+    display: inline-block;
+    padding: 12px 22px;
+    margin: 5px;
+    border: none;
+    border-radius: 7px;
+    background: #f59e0b;
+    color: #101419;
+    font-weight: bold;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.back-link {
+    background: #394452;
+    color: white;
+}
+
+@media(max-width: 600px) {
+    body {
+        padding: 10px;
+    }
+
+    .pass-card {
+        padding: 18px;
+    }
+
+    .header {
+        display: block;
+    }
+
+    .pass-number {
+        margin-top: 15px;
+    }
+
+    .details {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media print {
+    body {
+        background: white;
+        color: black;
+        padding: 0;
+    }
+
+    .pass-card {
+        background: white;
+        color: black;
+        border: 1px solid #777;
+    }
+
+    .item {
+        background: #f3f4f6;
+        color: black;
+    }
+
+    .item small {
+        color: #555;
+    }
+
+    .qr-section {
+        border: 1px solid #ccc;
+    }
+
+    .actions {
+        display: none;
+    }
+
+    .footer {
+        color: #555;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="pass-card">
+
+    <div class="header">
+        <div>
+            <div class="logo">CRUSHEROS</div>
+            <div class="subtitle">Intelligent Plant Management System</div>
+            <h2>VEHICLE GATE PASS</h2>
+        </div>
+
+        <div class="pass-number">
+            {{ pass_number }}
+        </div>
+    </div>
+
+    <h2>Weighbridge Details</h2>
+
+    <div class="details">
+
+        <div class="item">
+            <small>Vehicle Number</small>
+            <strong>{{ record.vehicle_number }}</strong>
+        </div>
+
+        <div class="item">
+            <small>Party / Customer</small>
+            <strong>{{ record.party_name }}</strong>
+        </div>
+
+        <div class="item">
+            <small>Material</small>
+            <strong>{{ record.material }}</strong>
+        </div>
+
+        <div class="item">
+            <small>Gross Weight</small>
+            <strong>{{ record.gross_weight }} KG</strong>
+        </div>
+
+        <div class="item">
+            <small>Tare Weight</small>
+            <strong>{{ record.tare_weight }} KG</strong>
+        </div>
+
+        <div class="item">
+            <small>Net Weight</small>
+            <strong>{{ record.net_weight }} KG</strong>
+        </div>
+
+        <div class="item">
+            <small>Date & Time</small>
+            <strong>{{ record.created_at }}</strong>
+        </div>
+
+        <div class="item">
+            <small>Record ID</small>
+            <strong>#{{ record.id }}</strong>
+        </div>
+
+    </div>
+
+    <div class="qr-section">
+        <h3>QR Verification</h3>
+        <img src="{{ url_for('gate_pass_qr', record_id=record.id) }}"
+             alt="Gate Pass QR Code">
+        <p>Scan to verify this gate pass</p>
+    </div>
+
+    <div class="footer">
+        <strong>CrusherOS</strong><br>
+        Computer-generated gate pass.
+        Please verify the vehicle and details before authorizing exit.
+    </div>
+
+    <div class="actions">
+        <button onclick="window.print()">Print Gate Pass</button>
+        <a class="back-link" href="{{ url_for('weighbridge') }}">Back to Weighbridge</a>
+    </div>
+
+</div>
+
+</body>
+</html>

@@ -1,0 +1,309 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CrusherOS | Gate Exit History</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background: #101419;
+    color: #f3f4f6;
+    font-family: Arial, sans-serif;
+    padding: 25px;
+}
+
+.container {
+    max-width: 1250px;
+    margin: auto;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+h1, h2 {
+    color: #f59e0b;
+}
+
+.subtitle {
+    color: #9ca3af;
+    margin-top: 7px;
+}
+
+a, button {
+    text-decoration: none;
+    border: none;
+    border-radius: 6px;
+    padding: 10px 14px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.back {
+    background: #29313b;
+    color: white;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+.stat {
+    background: #1b222b;
+    padding: 22px;
+    border-radius: 10px;
+    border: 1px solid #303945;
+}
+
+.stat h3 {
+    color: #9ca3af;
+    font-size: 14px;
+}
+
+.stat p {
+    font-size: 28px;
+    font-weight: bold;
+    margin-top: 10px;
+}
+
+.pending {
+    color: #f59e0b;
+}
+
+.exited {
+    color: #22c55e;
+}
+
+.panel {
+    background: #1b222b;
+    border: 1px solid #303945;
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 25px;
+    overflow-x: auto;
+}
+
+.search-form {
+    display: flex;
+    gap: 10px;
+    margin: 18px 0;
+    flex-wrap: wrap;
+}
+
+.search-form input {
+    flex: 1;
+    min-width: 200px;
+    padding: 12px;
+    border-radius: 6px;
+    border: 1px solid #374151;
+    background: #101419;
+    color: white;
+}
+
+.search-button {
+    background: #f59e0b;
+    color: #111827;
+}
+
+.clear-button {
+    background: #374151;
+    color: white;
+}
+
+table {
+    width: 100%;
+    min-width: 850px;
+    border-collapse: collapse;
+    margin-top: 15px;
+}
+
+th, td {
+    padding: 13px;
+    border-bottom: 1px solid #303945;
+    text-align: left;
+    font-size: 14px;
+}
+
+th {
+    color: #f59e0b;
+    background: #151b22;
+}
+
+.status {
+    font-weight: bold;
+}
+
+.status-pending {
+    color: #f59e0b;
+}
+
+.status-exited {
+    color: #22c55e;
+}
+
+.verify {
+    display: inline-block;
+    background: #2563eb;
+    color: white;
+    padding: 8px 11px;
+}
+
+.empty {
+    color: #9ca3af;
+    text-align: center;
+    padding: 25px;
+}
+
+@media(max-width: 600px) {
+    body {
+        padding: 12px;
+    }
+
+    .panel {
+        padding: 12px;
+    }
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+    <div>
+        <h1>🚛 Gate Exit History</h1>
+        <p class="subtitle">CrusherOS | Vehicle Gate Management</p>
+    </div>
+
+    <a class="back" href="{{ url_for('dashboard') }}">← Dashboard</a>
+</header>
+
+<div class="stats">
+    <div class="stat">
+        <h3>Pending Vehicles</h3>
+        <p class="pending">{{ pending_records|length }}</p>
+    </div>
+
+    <div class="stat">
+        <h3>Total Exited Vehicles</h3>
+        <p class="exited">{{ exit_rows|length }}</p>
+    </div>
+</div>
+
+<div class="panel">
+    <h2>🔎 Search Vehicle</h2>
+
+    <form class="search-form" method="GET" action="{{ url_for('gate_exits') }}">
+        <input
+            type="text"
+            name="search"
+            placeholder="Vehicle number, party or material..."
+            value="{{ search }}"
+        >
+
+        <button class="search-button" type="submit">SEARCH</button>
+        <a class="clear-button" href="{{ url_for('gate_exits') }}">CLEAR</a>
+    </form>
+</div>
+
+<div class="panel">
+    <h2>⏳ Pending Gate Exit</h2>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Gate Pass</th>
+                <th>Vehicle</th>
+                <th>Party</th>
+                <th>Material</th>
+                <th>Net Weight (KG)</th>
+                <th>Status</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+
+        <tbody>
+        {% for record in pending_records %}
+            <tr>
+                <td>GP-{{ "%06d"|format(record.id) }}</td>
+                <td>{{ record.vehicle_number }}</td>
+                <td>{{ record.party_name }}</td>
+                <td>{{ record.material }}</td>
+                <td>{{ record.net_weight }}</td>
+                <td class="status status-pending">PENDING</td>
+                <td>
+                    <a class="verify"
+                       href="{{ url_for('gate_pass_verify', record_id=record.id) }}">
+                       VERIFY
+                    </a>
+                </td>
+            </tr>
+        {% else %}
+            <tr>
+                <td colspan="7" class="empty">No pending vehicles found.</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="panel">
+    <h2>✅ Gate Exit History</h2>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Gate Pass</th>
+                <th>Vehicle</th>
+                <th>Party</th>
+                <th>Material</th>
+                <th>Net Weight (KG)</th>
+                <th>Exit Date & Time</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+
+        <tbody>
+        {% for row in exit_rows %}
+            <tr>
+                <td>GP-{{ "%06d"|format(row.record.id) }}</td>
+                <td>{{ row.record.vehicle_number }}</td>
+                <td>{{ row.record.party_name }}</td>
+                <td>{{ row.record.material }}</td>
+                <td>{{ row.record.net_weight }}</td>
+                <td>{{ row.exit.exited_at.strftime("%d-%m-%Y %I:%M %p") }}</td>
+                <td>
+                    <a class="verify"
+                       href="{{ url_for('gate_pass_verify', record_id=row.record.id) }}">
+                       VIEW
+                    </a>
+                </td>
+            </tr>
+        {% else %}
+            <tr>
+                <td colspan="7" class="empty">No exit history found.</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+</div>
+</body>
+</html>
