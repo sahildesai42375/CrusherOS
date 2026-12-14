@@ -4,7 +4,7 @@ One-time secure bootstrap for the Singapore CrusherOS Platform Owner.
 Run locally from the CrusherOS project folder:
     python bootstrap_platform_owner.py
 
-The Neon connection URL and password are entered with hidden terminal input.
+The Neon connection URL is read directly from the Windows clipboard; the password is entered with hidden terminal input.
 No credentials are saved to this file or printed.
 """
 import getpass
@@ -17,9 +17,17 @@ def main():
     print("\nCrusherOS — Singapore Platform Owner setup")
     print("This script only accepts a Neon Singapore PostgreSQL connection.\n")
 
-    database_url = getpass.getpass(
-        "Paste the Singapore Neon DATABASE_URL (input stays hidden): "
-    ).strip()
+    print("Copy the complete Neon connection URI from the Neon dashboard.")
+    input("After copying it, return here and press Enter (do not paste into CMD): ")
+    try:
+        import tkinter as tk
+        clipboard_root = tk.Tk()
+        clipboard_root.withdraw()
+        database_url = clipboard_root.clipboard_get().strip()
+        clipboard_root.destroy()
+    except Exception:
+        print("Could not read the clipboard. Copy the URI again and retry.")
+        return 1
 
     if not database_url:
         print("No database URL entered. Nothing was changed.")
@@ -45,7 +53,8 @@ def main():
         print("Confirmation did not match. Nothing was changed.")
         return 1
 
-    password = getpass.getpass("\nCreate a strong Platform Owner password (hidden): ")
+    print("\nType your new password manually; Ctrl+V may not work in hidden CMD prompts.")
+    password = getpass.getpass("Create a strong Platform Owner password (hidden): ")
     if len(password) < 12:
         print("Use at least 12 characters. Nothing was changed.")
         return 1
