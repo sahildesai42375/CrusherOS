@@ -6,6 +6,7 @@ Revises: e4ebb0257632
 """
 
 from alembic import op
+import sqlalchemy as sa
 
 
 revision = 'd46c3acd49c4'
@@ -15,15 +16,16 @@ depends_on = None
 
 
 def upgrade():
-    op.execute(
-        "ALTER TABLE user "
-        "ADD COLUMN whatsapp_notifications BOOLEAN "
-        "NOT NULL DEFAULT 0"
+    op.add_column(
+        'user',
+        sa.Column(
+            'whatsapp_notifications',
+            sa.Boolean(),
+            nullable=False,
+            server_default=sa.false()
+        )
     )
 
 
 def downgrade():
-    op.execute(
-        "ALTER TABLE user "
-        "DROP COLUMN whatsapp_notifications"
-    )
+    op.drop_column('user', 'whatsapp_notifications')
