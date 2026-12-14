@@ -4,7 +4,11 @@ from dotenv import load_dotenv
 load_dotenv()
 import uuid
 import math
+import hashlib
+import requests
+import re
 import secrets
+import zipfile
 from datetime import datetime, timedelta
 from werkzeug.utils import secure_filename
 
@@ -20,7 +24,11 @@ from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
-from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.styles import (
+    getSampleStyleSheet,
+    ParagraphStyle
+)
+from xml.sax.saxutils import escape
 from reportlab.platypus import (
     SimpleDocTemplate,
     Table,
@@ -100,6 +108,75 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = APP_ENV == "production"
 
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
+# ==================================
+# WHATSAPP CLOUD API CONFIGURATION
+# ==================================
+
+WHATSAPP_ACCESS_TOKEN = os.environ.get(
+    "WHATSAPP_ACCESS_TOKEN", ""
+).strip()
+
+WHATSAPP_PHONE_NUMBER_ID = os.environ.get(
+    "WHATSAPP_PHONE_NUMBER_ID", ""
+).strip()
+
+WHATSAPP_API_VERSION = os.environ.get(
+    "WHATSAPP_API_VERSION", "v27.0"
+).strip()
+
+
+def send_whatsapp_template(phone_number, template_name, components=None):
+
+    if not WHATSAPP_ACCESS_TOKEN or not WHATSAPP_PHONE_NUMBER_ID:
+        app.logger.warning(
+            "WhatsApp is not configured. Message not sent."
+        )
+        return False
+
+    url = (
+        f"https://graph.facebook.com/"
+        f"{WHATSAPP_API_VERSION}/"
+        f"{WHATSAPP_PHONE_NUMBER_ID}/messages"
+    )
+
+    payload = {
+        "messaging_product": "whatsapp",
+        "to": phone_number,
+        "type": "template",
+        "template": {
+            "name": template_name,
+            "language": {"code": "en_US"}
+        }
+    }
+
+    if components:
+        payload["template"]["components"] = components
+
+    headers = {
+        "Authorization": f"Bearer {WHATSAPP_ACCESS_TOKEN}",
+        "Content-Type": "application/json"
+    }
+
+    try:
+        response = requests.post(
+            url,
+            headers=headers,
+            json=payload,
+            timeout=15
+        )
+
+        if response.ok:
+            return True
+
+        app.logger.error(
+            "WhatsApp API returned status %s.",
+            response.status_code
+        )
+        return False
+
+    except requests.RequestException:
+        app.logger.exception("WhatsApp message request failed.")
+        return False
 
 
 UPLOAD_FOLDER = os.path.join(app.root_path, "uploads")
@@ -125,7 +202,7 @@ with app.app_context():
             db.engine,
             "connect",
             enable_sqlite_foreign_keys
-       
+
     )
 
 csrf = CSRFProtect(app)
@@ -141,15 +218,41 @@ login_manager.login_view = "login"
 
 class Company(db.Model):
     id = db.Column(db.Integer, primary_key=True)
+
     name = db.Column(db.String(150), nullable=False)
+
     plant_type = db.Column(db.String(50), nullable=False)
 
+    status = db.Column(
+        db.String(20),
+        nullable=False,
+        default="active",
+        server_default="active"
+    )
+
+    paused_at = db.Column(
+        db.DateTime,
+        nullable=True
+    )
+
+    deleted_at = db.Column(
+        db.DateTime,
+        nullable=True
+    )
+
+    deleted_by = db.Column(
+    db.Integer,
+    nullable=True
+    )
     created_at = db.Column(
         db.DateTime,
         default=datetime.utcnow
     )
 
-    users = db.relationship("User", backref="company")
+    users = db.relationship(
+        "User",
+        backref="company"
+    )
 
 
 # ==================================
@@ -227,9 +330,22 @@ class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     full_name = db.Column(db.String(100), nullable=False)
     email = db.Column(db.String(150), unique=True, nullable=False)
+    phone = db.Column(db.String(20), nullable=True)
+    whatsapp_notifications = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=False,
+        server_default=db.false()
+    )
     password_hash = db.Column(db.String(255), nullable=False)
 
     role = db.Column(db.String(30), default="owner")
+    is_platform_owner = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=False,
+        server_default=db.false()
+    )
 
     company_id = db.Column(
         db.Integer,
@@ -242,6 +358,66 @@ class User(UserMixin, db.Model):
 
     def check_password(self, password):
         return check_password_hash(self.password_hash, password)
+
+
+# ==================================
+# PASSWORD RESET REQUEST MODEL
+# ==================================
+
+class PasswordResetRequest(db.Model):
+    __tablename__ = "password_reset_request"
+
+    id = db.Column(db.Integer, primary_key=True)
+
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("user.id"),
+        nullable=False
+    )
+
+    company_id = db.Column(
+        db.Integer,
+        db.ForeignKey("company.id"),
+        nullable=False
+    )
+
+    status = db.Column(
+        db.String(20),
+        nullable=False,
+        default="pending"
+    )
+
+    requested_at = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=datetime.utcnow
+    )
+
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+
+    reviewed_by = db.Column(
+        db.Integer,
+        db.ForeignKey("user.id"),
+        nullable=True
+    )
+
+    token_hash = db.Column(db.String(64), nullable=True)
+
+    token_expires_at = db.Column(db.DateTime, nullable=True)
+
+    used_at = db.Column(db.DateTime, nullable=True)
+
+    user = db.relationship(
+        "User",
+        foreign_keys=[user_id]
+    )
+
+    reviewer = db.relationship(
+        "User",
+        foreign_keys=[reviewed_by]
+    )
+
+    company = db.relationship("Company")
 
 # ==================================
 # WEIGHMENT MODEL
@@ -303,7 +479,15 @@ class Weighment(db.Model):
         default=datetime.utcnow,
         nullable=False
     )
+    deleted_at = db.Column(
+        db.DateTime,
+        nullable=True
+    )
 
+    deleted_by = db.Column(
+        db.Integer,
+        nullable=True
+    )
 
 # ==================================
 # GATE EXIT MODEL
@@ -590,6 +774,15 @@ class Expense(db.Model):
         default=datetime.utcnow,
         nullable=False
     )
+    deleted_at = db.Column(
+        db.DateTime,
+        nullable=True
+    )
+
+    deleted_by = db.Column(
+        db.Integer,
+        nullable=True
+    )
 
 
 # ==================================
@@ -864,7 +1057,11 @@ class PartyPayment(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
     amount = db.Column(db.Float, nullable=False)
     notes = db.Column(db.String(250))
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_at = db.Column(
+        db.DateTime,
+        default=datetime.utcnow,
+        nullable=False
+    )
 
     party = db.relationship("Party", backref="payments")
     user = db.relationship("User")
@@ -883,7 +1080,44 @@ def load_user(user_id):
 
     return db.session.get(User, user_id)
 
+# ==========================================
+# COMPANY ACCOUNT ACCESS PROTECTION
+# ==========================================
 
+@app.before_request
+def enforce_company_account_status():
+
+    if not current_user.is_authenticated:
+        return None
+
+    # Never lock out the verified Platform Owner.
+    if (
+        current_user.is_platform_owner
+        and current_user.email.strip().lower()
+        == "sahildesai42375@gmail.com"
+    ):
+        return None
+
+    company = db.session.get(
+        Company,
+        current_user.company_id
+    )
+
+    if (
+        company is None
+        or company.status != "active"
+        or company.deleted_at is not None
+    ):
+        logout_user()
+
+        flash(
+            "Your company account is paused or unavailable. Please contact the CrusherOS Platform Owner.",
+            "error"
+        )
+
+        return redirect(url_for("login"))
+
+    return None
 # ==================================
 # FILE VALIDATION
 # ==================================
@@ -928,103 +1162,32 @@ def index():
     return redirect(url_for("login"))
 
 
+
+
 # ==================================
 # COMPANY REGISTRATION
+# PUBLIC REGISTRATION DISABLED
 # ==================================
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
 
+    # Redirect already logged-in users
     if current_user.is_authenticated:
         return redirect(url_for("dashboard"))
 
-    if request.method == "POST":
+    # Public company registration is disabled
+    flash(
+        "Public registration is disabled. Please contact the CrusherOS Platform Administrator.",
+        "error"
+    )
 
-        company_name = request.form.get("company_name", "").strip()
-        plant_type = request.form.get("plant_type", "").strip()
-        full_name = request.form.get("full_name", "").strip()
-        email = request.form.get("email", "").strip().lower()
-        password = request.form.get("password", "")
-        confirm_password = request.form.get("confirm_password", "")
+    return redirect(url_for("login"))
 
-        valid_types = [
-            "Crusher Plant",
-            "M-Sand Plant",
-            "Screening Plant",
-            "Other"
-        ]
 
-        if not all([
-            company_name, plant_type, full_name,
-            email, password, confirm_password
-        ]):
-            flash("Please fill in all fields.", "error")
-            return redirect(url_for("register"))
-
-        if plant_type not in valid_types:
-            flash("Invalid plant type.", "error")
-            return redirect(url_for("register"))
-
-        if len(password) < 8:
-            flash("Password must contain at least 8 characters.", "error")
-            return redirect(url_for("register"))
-
-        if password != confirm_password:
-            flash("Passwords do not match.", "error")
-            return redirect(url_for("register"))
-
-        existing_user = db.session.scalar(
-            db.select(User).filter_by(email=email)
-        )
-
-        if existing_user:
-            flash("Email already registered.", "error")
-            return redirect(url_for("register"))
-
-        try:
-            company = Company(
-                name=company_name,
-                plant_type=plant_type
-            )
-
-            db.session.add(company)
-            db.session.flush()
-
-            user = User(
-                full_name=full_name,
-                email=email,
-                company_id=company.id,
-                role="owner"
-            )
-
-            user.set_password(password)
-
-            db.session.add(user)
-            db.session.commit()
-
-        except IntegrityError:
-            db.session.rollback()
-            flash(
-                "This email may already be registered. Please check and try again.",
-                "error"
-            )
-            return redirect(url_for("register"))
-
-        except Exception:
-            db.session.rollback()
-            app.logger.exception("Company registration failed.")
-            flash(
-                "Registration could not be completed. Please try again.",
-                "error"
-            )
-            return redirect(url_for("register"))
-
-        login_user(user)
-
-        return redirect(url_for("dashboard"))
-
-    return render_template("register.html")
-
+# ==================================
+# LOGIN
+# ==================================
 
 # ==================================
 # LOGIN
@@ -1046,13 +1209,36 @@ def login():
         )
 
         if user and user.check_password(password):
+
+            is_platform_owner = (
+                user.is_platform_owner
+                and user.email.strip().lower()
+                == "sahildesai42375@gmail.com"
+            )
+
+            if not is_platform_owner:
+                company = db.session.get(
+                    Company,
+                    user.company_id
+                )
+
+                if (
+                    company is None
+                    or company.status != "active"
+                    or company.deleted_at is not None
+                ):
+                    flash(
+                        "Your company account is paused or unavailable. Please contact the CrusherOS Platform Owner.",
+                        "error"
+                    )
+                    return render_template("login.html")
+
             login_user(user)
             return redirect(url_for("dashboard"))
 
         flash("Invalid email or password.", "error")
 
     return render_template("login.html")
-
 
 # ==================================
 # PHASE 9 — DASHBOARD UPGRADE
@@ -1191,11 +1377,12 @@ def dashboard():
     company_id = current_user.company_id
 
     # Today's weighment trips
+            # Today's active weighment trips
     trips = Weighment.query.filter(
         Weighment.company_id == company_id,
-        db.func.date(Weighment.created_at) == today
+        db.func.date(Weighment.created_at) == today,
+        Weighment.deleted_at.is_(None)
     ).all()
-
     total_trips = len(trips)
     total_weight = sum(item.net_weight for item in trips)
 
@@ -1250,6 +1437,8 @@ def dashboard():
 
     all_expenses = Expense.query.filter_by(
         company_id=company_id
+    ).filter(
+        Expense.deleted_at.is_(None)
     ).all()
 
     total_expenses = round(
@@ -1391,7 +1580,6 @@ def dashboard():
     # Save notification changes once
     if notification_changes:
         db.session.commit()
-
     # Active unread notification count
     notification_count = Notification.query.filter_by(
         company_id=company_id,
@@ -1400,13 +1588,25 @@ def dashboard():
         resolved_at=None
     ).count()
 
-    # Phase 13 — Gate Exit Statistics
-    total_exited_vehicles = GateExit.query.filter_by(
-        company_id=company_id
-    ).count()
+       # Phase 13 - Gate Exit Statistics
+
+    total_exited_vehicles = (
+        db.session.query(GateExit)
+        .join(
+            Weighment,
+            GateExit.weighment_id == Weighment.id
+        )
+        .filter(
+            GateExit.company_id == company_id,
+            Weighment.deleted_at.is_(None)
+        )
+        .count()
+    )
 
     total_weighments = Weighment.query.filter_by(
         company_id=company_id
+    ).filter(
+        Weighment.deleted_at.is_(None)
     ).count()
 
     pending_gate_exits = max(
@@ -1414,9 +1614,11 @@ def dashboard():
         total_weighments - total_exited_vehicles
     )
 
-    # Phase 21 — Recent Activity
+    # Phase 21 - Recent Activity
     recent_weighments = Weighment.query.filter_by(
         company_id=company_id
+    ).filter(
+        Weighment.deleted_at.is_(None)
     ).order_by(
         Weighment.id.desc()
     ).limit(5).all()
@@ -1429,6 +1631,8 @@ def dashboard():
 
     recent_expenses = Expense.query.filter_by(
         company_id=company_id
+    ).filter(
+        Expense.deleted_at.is_(None)
     ).order_by(
         Expense.id.desc()
     ).limit(5).all()
@@ -1631,7 +1835,9 @@ def weighbridge():
 
     # Recent weighment records
     records = Weighment.query.filter_by(
-        company_id=current_user.company_id
+       company_id=current_user.company_id
+    ).filter(
+        Weighment.deleted_at.is_(None)
     ).order_by(
         Weighment.created_at.desc()
     ).limit(100).all()
@@ -1653,6 +1859,10 @@ def weighbridge():
 @app.route("/weighment/<int:record_id>/slip")
 @login_required
 def weighment_slip(record_id):
+    if not has_permission("weighbridge"):
+        flash("You do not have permission to access Weighment Slips.", "error")
+        return redirect(url_for("dashboard"))
+
     record = Weighment.query.filter_by(
         id=record_id,
         company_id=current_user.company_id
@@ -1842,7 +2052,11 @@ def gate_exits():
 
     all_records = Weighment.query.filter_by(
         company_id=company_id
-    ).order_by(Weighment.created_at.desc()).all()
+    ).filter(
+        Weighment.deleted_at.is_(None)
+    ).order_by(
+        Weighment.created_at.desc()
+    ).all()
 
     exit_records = GateExit.query.filter_by(
         company_id=company_id
@@ -1863,13 +2077,15 @@ def gate_exits():
             or search in (record.party_name or "").upper()
             or search in (record.material or "").upper()
         ]
-
     exit_rows = []
 
     for exit_record in exit_records:
+
         record = Weighment.query.filter_by(
             id=exit_record.weighment_id,
             company_id=company_id
+        ).filter(
+            Weighment.deleted_at.is_(None)
         ).first()
 
         if record and (
@@ -1895,13 +2111,20 @@ def gate_exits():
 # INVOICE AND DELIVERY CHALLAN
 # ==================================
 
+
 @app.route("/billing/<int:billing_id>")
 @login_required
 def billing_document(billing_id):
 
+    if not has_permission("billing"):
+        flash("You do not have permission to access Billing Documents.", "error")
+        return redirect(url_for("dashboard"))
+
     bill = Billing.query.filter_by(
         id=billing_id,
         company_id=current_user.company_id
+    ).filter(
+        Weighment.deleted_at.is_(None)
     ).first_or_404()
 
     weighment = Weighment.query.filter_by(
@@ -2008,10 +2231,13 @@ def vehicles():
         search=search
     )
 
-
 @app.route("/vehicles/<int:vehicle_id>")
 @login_required
 def vehicle_detail(vehicle_id):
+
+    if not has_permission("vehicles"):
+        flash("You do not have permission to access Vehicle Details.", "error")
+        return redirect(url_for("dashboard"))
 
     vehicle = Vehicle.query.filter_by(
         id=vehicle_id,
@@ -2021,13 +2247,20 @@ def vehicle_detail(vehicle_id):
     history = Weighment.query.filter_by(
         company_id=current_user.company_id,
         vehicle_number=vehicle.vehicle_number
+    ).filter(
+        Weighment.deleted_at.is_(None)
     ).order_by(
         Weighment.created_at.desc()
     ).all()
 
     total_trips = len(history)
-    total_net_weight = sum(record.net_weight for record in history)
+
+    total_net_weight = sum(
+        record.net_weight for record in history
+    )
+
     total_tonnes = total_net_weight / 1000
+
     last_visit = history[0].created_at if history else None
 
     return render_template(
@@ -2040,7 +2273,6 @@ def vehicle_detail(vehicle_id):
         total_tonnes=total_tonnes,
         last_visit=last_visit
     )
-
 
 # ==================================
 # PHASE 10 — ADVANCED INVENTORY
@@ -2229,7 +2461,7 @@ def inventory():
 
         is_low_stock = available_stock <= min_stock_mt
 
-        
+
         total_stock += available_stock
 
         stock_rows.append({
@@ -2508,6 +2740,9 @@ def inventory_history_pdf():
 )
 @login_required
 def inventory_stock_setting(material_id):
+    if not has_permission("inventory"):
+        flash("You do not have permission to manage inventory settings.", "error")
+        return redirect(url_for("dashboard"))
 
     material = InventoryMaterial.query.filter_by(
         id=material_id,
@@ -2874,6 +3109,9 @@ def parties():
 @app.route("/parties/<int:party_id>")
 @login_required
 def party_detail(party_id):
+    if not has_permission("parties"):
+        flash("You do not have permission to access Party Management.", "error")
+        return redirect(url_for("dashboard"))
     party = Party.query.filter_by(
         id=party_id,
         company_id=current_user.company_id
@@ -2890,6 +3128,9 @@ def party_detail(party_id):
 @app.route("/parties/<int:party_id>/payment", methods=["POST"])
 @login_required
 def party_payment(party_id):
+    if not has_permission("parties"):
+        flash("You do not have permission to manage Party Payments.", "error")
+        return redirect(url_for("dashboard"))
     party = Party.query.filter_by(
         id=party_id,
         company_id=current_user.company_id
@@ -2970,7 +3211,7 @@ def reports():
         db.func.date(Billing.created_at) <= end_raw
     ).order_by(Billing.created_at.desc()).all()
 
- 
+
     # Get company party payments for selected dates.
     payments = PartyPayment.query.filter(
         PartyPayment.company_id == current_user.company_id,
@@ -3209,9 +3450,11 @@ def create_delivery(weighment_id):
         )
         return redirect(url_for("dashboard"))
 
-    record = Weighment.query.filter_by(
+        record = Weighment.query.filter_by(
         id=weighment_id,
         company_id=current_user.company_id
+    ).filter(
+        Weighment.deleted_at.is_(None)
     ).first_or_404()
 
     existing_delivery = Delivery.query.filter_by(
@@ -3249,16 +3492,21 @@ def create_delivery(weighment_id):
                 "delivery_create.html",
                 record=record
             )
+        receiver_phone = re.sub(r"\D", "", receiver_phone)
 
-        if len(receiver_phone) > 20:
+        if not re.fullmatch(r"[6-9]\d{9}", receiver_phone):
             flash(
-                "Phone number is too long.",
+                "Enter a valid 10-digit Indian mobile number.",
                 "danger"
             )
             return render_template(
                 "delivery_create.html",
                 record=record
             )
+
+        receiver_phone = "+91" + receiver_phone
+
+
 
         otp = str(secrets.randbelow(900000) + 100000)
 
@@ -3359,6 +3607,7 @@ def verify_delivery(delivery_id):
 
         delivery.otp_attempts += 1
 
+
         if check_password_hash(
             delivery.otp_hash,
             entered_otp
@@ -3366,6 +3615,21 @@ def verify_delivery(delivery_id):
             delivery.status = "Delivered"
             delivery.verified_at = datetime.utcnow()
             db.session.commit()
+
+            # Find opted-in WhatsApp notification recipients.
+            recipients = User.query.filter_by(
+                company_id=current_user.company_id,
+                whatsapp_notifications=True
+            ).filter(
+                User.phone.isnot(None)
+            ).all()
+
+            for recipient in recipients:
+                app.logger.info(
+                    "Delivery notification eligible for user ID %s.",
+                    recipient.id
+                )
+
 
             flash(
                 "Delivery successfully confirmed!",
@@ -3420,7 +3684,7 @@ def billing_management():
         if item.payment_status != "Paid"
     )
 
-    
+
 
     return render_template(
         "billing.html",
@@ -3606,7 +3870,7 @@ def record_invoice_payment(invoice_id):
                 notes=notes or None
             )
 
-           
+
             try:
                 db.session.add(payment)
 
@@ -3764,6 +4028,8 @@ def expense_management():
 
     expenses = Expense.query.filter_by(
         company_id=current_user.company_id
+    ).filter(
+        Expense.deleted_at.is_(None)
     ).order_by(
         Expense.expense_date.desc(),
         Expense.id.desc()
@@ -3788,8 +4054,6 @@ def expense_management():
         category_totals=category_totals
     )
 
-
-
 # ==========================================
 # PHASE 18A - EDIT EXPENSE
 # ==========================================
@@ -3805,6 +4069,8 @@ def edit_expense(expense_id):
     expense = Expense.query.filter_by(
         id=expense_id,
         company_id=current_user.company_id
+    ).filter(
+        Expense.deleted_at.is_(None)
     ).first_or_404()
 
     if request.method == "POST":
@@ -3883,13 +4149,20 @@ def delete_expense(expense_id):
     expense = Expense.query.filter_by(
         id=expense_id,
         company_id=current_user.company_id
+    ).filter(
+        Expense.deleted_at.is_(None)
     ).first_or_404()
 
     try:
-        db.session.delete(expense)
+        expense.deleted_at = datetime.utcnow()
+        expense.deleted_by = current_user.id
+
         db.session.commit()
 
-        flash("Expense deleted successfully.", "success")
+        flash(
+            "Expense moved to Recycle Bin. You can restore it later.",
+            "success"
+        )
 
     except Exception:
         db.session.rollback()
@@ -3898,6 +4171,750 @@ def delete_expense(expense_id):
 
     return redirect(url_for("expense_management"))
 
+
+# ==========================================
+# CRUSHEROS PLATFORM OWNER
+# ==========================================
+
+def platform_owner_required():
+    if not current_user.is_authenticated:
+        return redirect(url_for("login"))
+
+    if (
+    not current_user.is_platform_owner
+    or current_user.email.strip().lower() != "sahildesai42375@gmail.com"
+):
+        flash("Platform Owner access required.", "error")
+        return redirect(url_for("dashboard"))
+
+    return None
+# ==========================================
+# SHARED RECYCLE BIN - EXPENSES
+# ==========================================
+
+def is_verified_platform_owner():
+    return (
+        current_user.is_authenticated
+        and current_user.is_platform_owner
+        and current_user.email.strip().lower()
+        == "sahildesai42375@gmail.com"
+    )
+
+
+@app.route("/recycle-bin")
+@login_required
+def recycle_bin():
+
+    platform_owner = is_verified_platform_owner()
+
+    if not platform_owner and current_user.role != "owner":
+        flash("Recycle Bin access is restricted to owners.", "error")
+        return redirect(url_for("dashboard"))
+
+    # Deleted expenses
+    expense_query = (
+        db.session.query(Expense, Company, User)
+        .join(Company, Expense.company_id == Company.id)
+        .outerjoin(User, Expense.deleted_by == User.id)
+        .filter(Expense.deleted_at.isnot(None))
+    )
+
+    # Deleted weighbridge slips
+    weighment_query = (
+        db.session.query(Weighment, Company, User)
+        .join(Company, Weighment.company_id == Company.id)
+        .outerjoin(User, Weighment.deleted_by == User.id)
+        .filter(Weighment.deleted_at.isnot(None))
+    )
+
+    if not platform_owner:
+        expense_query = expense_query.filter(
+            Expense.company_id == current_user.company_id
+        )
+
+        weighment_query = weighment_query.filter(
+            Weighment.company_id == current_user.company_id
+        )
+
+    deleted_expenses = expense_query.order_by(
+        Expense.deleted_at.desc()
+    ).all()
+
+    deleted_weighments = weighment_query.order_by(
+        Weighment.deleted_at.desc()
+    ).all()
+
+    return render_template(
+        "recycle_bin.html",
+        deleted_expenses=deleted_expenses,
+        deleted_weighments=deleted_weighments,
+        platform_owner=platform_owner
+    )
+
+@app.route(
+    "/recycle-bin/expenses/<int:expense_id>/restore",
+    methods=["POST"]
+)
+@login_required
+def restore_expense(expense_id):
+
+    platform_owner = is_verified_platform_owner()
+
+    if not platform_owner and current_user.role != "owner":
+        flash("You do not have permission to restore records.", "error")
+        return redirect(url_for("dashboard"))
+
+    query = Expense.query.filter(
+        Expense.id == expense_id,
+        Expense.deleted_at.isnot(None)
+    )
+
+    if not platform_owner:
+        query = query.filter(
+            Expense.company_id == current_user.company_id
+        )
+
+    expense = query.first_or_404()
+
+    try:
+        expense.deleted_at = None
+        expense.deleted_by = None
+
+        db.session.commit()
+
+        flash("Expense restored successfully.", "success")
+
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("Expense restoration failed.")
+        flash("Expense could not be restored.", "error")
+
+    return redirect(url_for("recycle_bin"))
+# ==========================================
+# WEIGHBRIDGE RECYCLE BIN CONTROLS
+# ==========================================
+
+@app.route(
+    "/weighment/<int:record_id>/delete",
+    methods=["POST"]
+)
+@login_required
+def delete_weighment(record_id):
+
+    platform_owner = is_verified_platform_owner()
+
+    if not platform_owner and current_user.role != "owner":
+        flash("Only owners can delete weighbridge records.", "error")
+        return redirect(url_for("weighbridge"))
+
+    query = Weighment.query.filter(
+        Weighment.id == record_id,
+        Weighment.deleted_at.is_(None)
+    )
+
+    if not platform_owner:
+        query = query.filter(
+            Weighment.company_id == current_user.company_id
+        )
+
+    record = query.first_or_404()
+
+    try:
+        record.deleted_at = datetime.utcnow()
+        record.deleted_by = current_user.id
+
+        db.session.commit()
+
+        flash(
+            "Weighbridge slip moved to Recycle Bin. Linked records are preserved.",
+            "success"
+        )
+
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("Weighbridge deletion failed.")
+        flash("Weighbridge record could not be deleted.", "error")
+
+    return redirect(url_for("weighbridge"))
+
+@app.route(
+    "/recycle-bin/weighments/<int:record_id>/restore",
+    methods=["POST"]
+)
+@login_required
+def restore_weighment(record_id):
+
+    platform_owner = is_verified_platform_owner()
+
+    if not platform_owner and current_user.role != "owner":
+        flash("You do not have permission to restore records.", "error")
+        return redirect(url_for("dashboard"))
+
+    query = Weighment.query.filter(
+        Weighment.id == record_id,
+        Weighment.deleted_at.isnot(None)
+    )
+
+    if not platform_owner:
+        query = query.filter(
+            Weighment.company_id == current_user.company_id
+        )
+
+    record = query.first_or_404()
+
+    try:
+        record.deleted_at = None
+        record.deleted_by = None
+
+        db.session.commit()
+
+        flash("Weighbridge slip restored successfully.", "success")
+
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("Weighbridge restoration failed.")
+        flash("Weighbridge slip could not be restored.", "error")
+
+    return redirect(url_for("recycle_bin"))
+@app.route("/platform")
+@login_required
+def platform_dashboard():
+
+    access = platform_owner_required()
+    if access:
+        return access
+
+    companies = Company.query.order_by(
+        Company.id.desc()
+    ).all()
+
+    reset_requests = PasswordResetRequest.query.filter_by(
+        status="pending"
+    ).order_by(
+        PasswordResetRequest.requested_at.asc()
+    ).all()
+
+    company_rows = []
+    for company in companies:
+        owner = User.query.filter_by(
+            company_id=company.id,
+            role="owner",
+            is_platform_owner=False
+        ).order_by(User.id.asc()).first()
+
+        user_count = User.query.filter_by(
+            company_id=company.id
+        ).count()
+
+        company_rows.append({
+            "company": company,
+            "owner": owner,
+            "user_count": user_count
+        })
+    return render_template(
+        "platform_dashboard.html",
+        company_rows=company_rows,
+        reset_requests=reset_requests
+    )
+
+
+@app.route("/platform/companies/new", methods=["GET", "POST"])
+@login_required
+def platform_create_company():
+
+    access = platform_owner_required()
+    if access:
+        return access
+
+    if request.method == "POST":
+
+        company_name = request.form.get(
+            "company_name", ""
+        ).strip()
+
+        plant_type = request.form.get(
+            "plant_type", ""
+        ).strip()
+
+        full_name = request.form.get(
+            "full_name", ""
+        ).strip()
+
+        email = request.form.get(
+            "email", ""
+        ).strip().lower()
+        phone = request.form.get("phone", "").strip()
+
+        if len(phone) > 20:
+            flash("Phone number must be 20 characters or fewer.", "error")
+            return redirect(url_for("platform_create_company"))
+
+        password = request.form.get("password", "")
+        confirm_password = request.form.get(
+            "confirm_password", ""
+        )
+
+        valid_types = [
+            "Crusher Plant",
+            "M-Sand Plant",
+            "Screening Plant",
+            "Other"
+        ]
+
+        if not all([
+            company_name, plant_type, full_name,
+            email, password, confirm_password
+        ]):
+            flash("Please fill in all fields.", "error")
+            return redirect(url_for("platform_create_company"))
+
+        if plant_type not in valid_types:
+            flash("Invalid plant type.", "error")
+            return redirect(url_for("platform_create_company"))
+
+        if len(password) < 8:
+            flash("Password must contain at least 8 characters.", "error")
+            return redirect(url_for("platform_create_company"))
+
+        if password != confirm_password:
+            flash("Passwords do not match.", "error")
+            return redirect(url_for("platform_create_company"))
+
+        existing_user = db.session.scalar(
+            db.select(User).filter_by(email=email)
+        )
+
+        if existing_user:
+            flash("This email is already registered.", "error")
+            return redirect(url_for("platform_create_company"))
+
+        try:
+            company = Company(
+                name=company_name,
+                plant_type=plant_type
+            )
+
+            db.session.add(company)
+            db.session.flush()
+
+            owner = User(
+                full_name=full_name,
+                email=email,
+                phone=phone or None,
+                company_id=company.id,
+                role="owner",
+                is_platform_owner=False
+            )
+
+            owner.set_password(password)
+
+            db.session.add(owner)
+            db.session.commit()
+
+        except IntegrityError:
+            db.session.rollback()
+            flash("This email is already registered.", "error")
+            return redirect(url_for("platform_create_company"))
+
+        except Exception:
+            db.session.rollback()
+            app.logger.exception(
+                "Platform company creation failed."
+            )
+            flash(
+                "Company could not be created. Please try again.",
+                "error"
+            )
+            return redirect(url_for("add_staff"))
+
+        flash(
+            "Company and its owner account created successfully.",
+            "success"
+        )
+
+        return redirect(url_for("platform_dashboard"))
+
+    return render_template("platform_create_company.html")
+# ==========================================
+# PLATFORM OWNER - COMPANY ACCOUNT CONTROLS
+# ==========================================
+
+@app.route(
+    "/platform/companies/<int:company_id>/pause",
+    methods=["POST"]
+)
+@login_required
+def platform_pause_company(company_id):
+
+    access = platform_owner_required()
+    if access:
+        return access
+
+    company = Company.query.get_or_404(company_id)
+
+    if company.id == current_user.company_id:
+        flash("Your Platform Owner company cannot be paused.", "error")
+        return redirect(url_for("platform_dashboard"))
+
+    if company.status == "deleted":
+        flash("Restore this company before pausing it.", "error")
+        return redirect(url_for("platform_dashboard"))
+
+    if company.status == "paused":
+        flash("This company is already paused.", "info")
+        return redirect(url_for("platform_dashboard"))
+
+    try:
+        company.status = "paused"
+        company.paused_at = datetime.utcnow()
+
+        db.session.commit()
+
+        flash(
+            "Company paused successfully. Its users can no longer access CrusherOS.",
+            "success"
+        )
+
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("Company pause failed.")
+        flash("Company could not be paused.", "error")
+
+    return redirect(url_for("platform_dashboard"))
+
+
+@app.route(
+    "/platform/companies/<int:company_id>/resume",
+    methods=["POST"]
+)
+@login_required
+def platform_resume_company(company_id):
+
+    access = platform_owner_required()
+    if access:
+        return access
+
+    company = Company.query.get_or_404(company_id)
+
+    if company.status == "deleted":
+        flash("Use Restore to reactivate this deleted company.", "error")
+        return redirect(url_for("platform_dashboard"))
+
+    if company.status == "active":
+        flash("This company is already active.", "info")
+        return redirect(url_for("platform_dashboard"))
+
+    try:
+        company.status = "active"
+        company.paused_at = None
+
+        db.session.commit()
+
+        flash("Company access restored successfully.", "success")
+
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("Company resume failed.")
+        flash("Company could not be resumed.", "error")
+
+    return redirect(url_for("platform_dashboard"))
+
+
+@app.route(
+    "/platform/companies/<int:company_id>/delete",
+    methods=["POST"]
+)
+@login_required
+def platform_delete_company(company_id):
+
+    access = platform_owner_required()
+    if access:
+        return access
+
+    company = Company.query.get_or_404(company_id)
+
+    if company.id == current_user.company_id:
+        flash("Your Platform Owner company cannot be deleted.", "error")
+        return redirect(url_for("platform_dashboard"))
+
+    if company.status == "deleted":
+        flash("This company is already deleted.", "info")
+        return redirect(url_for("platform_dashboard"))
+
+    try:
+        company.status = "deleted"
+        company.deleted_at = datetime.utcnow()
+        company.deleted_by = current_user.id
+
+        db.session.commit()
+
+        flash(
+            "Company moved to Deleted Companies. Its records have not been erased.",
+            "success"
+        )
+
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("Company soft deletion failed.")
+        flash("Company could not be deleted.", "error")
+
+    return redirect(url_for("platform_dashboard"))
+
+
+@app.route(
+    "/platform/companies/<int:company_id>/restore",
+    methods=["POST"]
+)
+@login_required
+def platform_restore_company(company_id):
+
+    access = platform_owner_required()
+    if access:
+        return access
+
+    company = Company.query.get_or_404(company_id)
+
+    if company.status != "deleted":
+        flash("This company is not in Deleted Companies.", "info")
+        return redirect(url_for("platform_dashboard"))
+
+    try:
+        company.status = "active"
+        company.paused_at = None
+        company.deleted_at = None
+        company.deleted_by = None
+
+        db.session.commit()
+
+        flash(
+            "Company restored successfully. Its existing records are preserved.",
+            "success"
+        )
+
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("Company restoration failed.")
+        flash("Company could not be restored.", "error")
+
+    return redirect(url_for("platform_dashboard"))
+
+
+# ==========================================
+# PASSWORD RESET REQUEST AND APPROVAL SYSTEM
+# ==========================================
+
+@app.route("/password-reset/request", methods=["GET", "POST"])
+def password_reset_request_page():
+
+    if current_user.is_authenticated:
+        return redirect(url_for("dashboard"))
+
+    if request.method == "POST":
+
+        email = request.form.get("email", "").strip().lower()
+        phone = request.form.get("phone", "").strip()
+
+        if email:
+            user = db.session.scalar(
+                db.select(User).filter_by(email=email)
+            )
+
+            if user:
+                existing_request = PasswordResetRequest.query.filter_by(
+                    user_id=user.id,
+                    status="pending"
+                ).first()
+
+                if not existing_request:
+                    reset_request = PasswordResetRequest(
+                        user_id=user.id,
+                        company_id=user.company_id,
+                        status="pending"
+                    )
+
+                    db.session.add(reset_request)
+                    db.session.commit()
+
+        flash(
+            "If the account exists, a password reset request has been submitted for review.",
+            "success"
+        )
+
+        return redirect(url_for("login"))
+
+    return render_template("password_reset_request.html")
+
+
+# ==========================================
+# PLATFORM OWNER APPROVES RESET REQUEST
+# ==========================================
+
+@app.route(
+    "/platform/password-resets/<int:request_id>/approve",
+    methods=["POST"]
+)
+@login_required
+def approve_password_reset(request_id):
+
+    access = platform_owner_required()
+    if access:
+        return access
+
+    reset_request = db.session.get(
+        PasswordResetRequest,
+        request_id
+    )
+
+    if reset_request is None or reset_request.status != "pending":
+        flash("This reset request is no longer pending.", "error")
+        return redirect(url_for("platform_dashboard"))
+
+    user = db.session.get(User, reset_request.user_id)
+
+    if user is None:
+        flash("The requested user account was not found.", "error")
+        return redirect(url_for("platform_dashboard"))
+
+    # Generate a one-time reset token.
+    token = secrets.token_urlsafe(32)
+
+    reset_request.status = "approved"
+    reset_request.reviewed_at = datetime.utcnow()
+    reset_request.reviewed_by = current_user.id
+    reset_request.token_hash = hashlib.sha256(
+        token.encode("utf-8")
+    ).hexdigest()
+    reset_request.token_expires_at = (
+        datetime.utcnow() + timedelta(minutes=30)
+    )
+
+    db.session.commit()
+
+    # Display the token once to the Platform Owner.
+    return render_template(
+        "platform_reset_token.html",
+        token=token,
+        reset_request=reset_request,
+        reset_user=user
+    )
+
+
+# ==========================================
+# PLATFORM OWNER REJECTS RESET REQUEST
+# ==========================================
+
+@app.route(
+    "/platform/password-resets/<int:request_id>/reject",
+    methods=["POST"]
+)
+@login_required
+def reject_password_reset(request_id):
+
+    access = platform_owner_required()
+    if access:
+        return access
+
+    reset_request = db.session.get(
+        PasswordResetRequest,
+        request_id
+    )
+
+    if reset_request is None or reset_request.status != "pending":
+        flash("This reset request is no longer pending.", "error")
+        return redirect(url_for("platform_dashboard"))
+
+    reset_request.status = "rejected"
+    reset_request.reviewed_at = datetime.utcnow()
+    reset_request.reviewed_by = current_user.id
+
+    db.session.commit()
+
+    flash("Password reset request rejected.", "success")
+
+    return redirect(url_for("platform_dashboard"))
+
+
+# ==========================================
+# USER SETS NEW PASSWORD USING RESET TOKEN
+# ==========================================
+
+@app.route(
+    "/password-reset/<string:token>",
+    methods=["GET", "POST"]
+)
+def password_reset_with_token(token):
+
+    if current_user.is_authenticated:
+        return redirect(url_for("dashboard"))
+
+    token_hash = hashlib.sha256(
+        token.encode("utf-8")
+    ).hexdigest()
+
+    reset_request = PasswordResetRequest.query.filter_by(
+        token_hash=token_hash,
+        status="approved",
+        used_at=None
+    ).first()
+
+    if (
+        reset_request is None
+        or reset_request.token_expires_at is None
+        or reset_request.token_expires_at <= datetime.utcnow()
+    ):
+        flash(
+            "This password reset link is invalid or expired.",
+            "error"
+        )
+        return redirect(url_for("password_reset_request_page"))
+
+    if request.method == "POST":
+
+        password = request.form.get("password", "")
+        confirm_password = request.form.get(
+            "confirm_password", ""
+        )
+
+        if len(password) < 8:
+            flash("Password must contain at least 8 characters.", "error")
+
+        elif password != confirm_password:
+            flash("Passwords do not match.", "error")
+
+        else:
+            user = db.session.get(User, reset_request.user_id)
+
+            if user is None:
+                flash("User account not found.", "error")
+                return redirect(url_for("login"))
+
+            user.set_password(password)
+
+            reset_request.status = "completed"
+            reset_request.used_at = datetime.utcnow()
+            reset_request.token_hash = None
+
+            # Invalidate any other outstanding reset requests.
+            other_requests = PasswordResetRequest.query.filter(
+                PasswordResetRequest.user_id == user.id,
+                PasswordResetRequest.id != reset_request.id,
+                PasswordResetRequest.status.in_(["pending", "approved"])
+            ).all()
+
+            for other in other_requests:
+                other.status = "expired"
+                other.token_hash = None
+
+            db.session.commit()
+
+            flash(
+                "Password changed successfully. Please log in.",
+                "success"
+            )
+
+            return redirect(url_for("login"))
+
+    return render_template("password_reset_form.html")
 
 # ==========================================
 # PHASE 18 — STAFF MANAGEMENT
@@ -3921,6 +4938,44 @@ def staff_management():
     )
 
 
+@app.route(
+    "/staff/<int:user_id>/whatsapp-notifications",
+    methods=["POST"]
+)
+@login_required
+def update_staff_whatsapp_notifications(user_id):
+
+    if not has_permission("staff"):
+        flash("Only the company owner can manage notification settings.", "error")
+        return redirect(url_for("dashboard"))
+
+    member = User.query.filter_by(
+        id=user_id,
+        company_id=current_user.company_id
+    ).first()
+
+    if not member:
+        flash("User not found in your company.", "error")
+        return redirect(url_for("staff_management"))
+
+    enabled = request.form.get("enabled") == "1"
+
+    if enabled and not member.phone:
+        flash("Add a WhatsApp phone number before enabling notifications.", "error")
+        return redirect(url_for("staff_management"))
+
+    member.whatsapp_notifications = enabled
+
+    try:
+        db.session.commit()
+        flash("WhatsApp notification preference updated.", "success")
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("WhatsApp preference update failed.")
+        flash("Could not update notification preference.", "error")
+
+    return redirect(url_for("staff_management"))
+
 @app.route("/staff/add", methods=["GET", "POST"])
 @login_required
 def add_staff():
@@ -3933,14 +4988,16 @@ def add_staff():
 
         full_name = request.form.get("full_name", "").strip()
         email = request.form.get("email", "").strip().lower()
+        phone = request.form.get("phone", "").strip()
         password = request.form.get("password", "")
         role = request.form.get("role", "").strip()
 
         allowed_roles = ["manager", "operator", "accountant"]
 
         if not all([full_name, email, password, role]):
-            flash("Please fill in all fields.", "error")
+            flash("Please fill in all required fields.", "error")
             return redirect(url_for("add_staff"))
+
 
         if role not in allowed_roles:
             flash("Invalid staff role.", "error")
@@ -3949,6 +5006,9 @@ def add_staff():
         if len(password) < 8:
             flash("Password must contain at least 8 characters.", "error")
             return redirect(url_for("add_staff"))
+        if len(phone) > 20:
+            flash("Phone number must be 20 characters or fewer.", "error")
+            return redirect(url_for("platform_create_company"))
 
         existing_user = db.session.scalar(
             db.select(User).filter_by(email=email)
@@ -3962,6 +5022,7 @@ def add_staff():
             staff = User(
                 full_name=full_name,
                 email=email,
+                phone=phone or None,
                 company_id=current_user.company_id,
                 role=role
             )
@@ -3992,6 +5053,714 @@ def add_staff():
         return redirect(url_for("staff_management"))
 
     return render_template("staff_add.html")
+# =====================================================
+# CRUSHEROS - COMPLETE COMPANY ACCOUNT EXPORT
+# PLATFORM OWNER ONLY - PAUSED COMPANIES
+# =====================================================
+
+COMPANY_EXPORT_MODELS = [
+    ("Users", User, {"password_hash", "is_platform_owner"}),
+    (
+        "PasswordResetRequests",
+        PasswordResetRequest,
+        {"token_hash", "token_expires_at"}
+    ),
+    ("Weighments", Weighment, set()),
+    ("GateExits", GateExit, set()),
+    (
+        "Deliveries",
+        Delivery,
+        {"otp_hash", "otp_expires_at", "otp_attempts"}
+    ),
+    ("Billing", Billing, set()),
+    ("InvoicePayments", InvoicePayment, set()),
+    ("Expenses", Expense, set()),
+    ("Vehicles", Vehicle, set()),
+    ("InventoryMaterials", InventoryMaterial, set()),
+    ("StockMovements", StockMovement, set()),
+    ("InventoryStockSettings", InventoryStockSetting, set()),
+    ("Notifications", Notification, set()),
+    ("Parties", Party, set()),
+    ("PartyPayments", PartyPayment, set()),
+]
+
+
+def collect_company_export_data(company):
+
+    datasets = []
+
+    company_columns = [
+        column.name for column in Company.__table__.columns
+    ]
+
+    company_row = {
+        name: getattr(company, name)
+        for name in company_columns
+    }
+
+    datasets.append(
+        ("Company", company_columns, [company_row])
+    )
+
+    for sheet_name, model, excluded_columns in COMPANY_EXPORT_MODELS:
+
+        columns = [
+            column.name
+            for column in model.__table__.columns
+            if column.name not in excluded_columns
+        ]
+
+        records = model.query.filter_by(
+            company_id=company.id
+        ).order_by(
+            model.id.asc()
+        ).all()
+
+        rows = [
+            {
+                name: getattr(record, name)
+                for name in columns
+            }
+            for record in records
+        ]
+
+        datasets.append(
+            (sheet_name, columns, rows)
+        )
+
+    return datasets
+
+
+def safe_excel_value(value):
+
+    if isinstance(value, str):
+        if value.startswith(("=", "+", "-", "@")):
+            return "'" + value
+
+    return value
+
+
+def create_company_excel(company, datasets, exported_by):
+
+    workbook = Workbook()
+
+    summary = workbook.active
+    summary.title = "Export Summary"
+
+    summary.append(["CRUSHEROS - COMPANY ACCOUNT EXPORT"])
+    summary.append(["Company ID", company.id])
+    summary.append(["Company Name", company.name])
+    summary.append(["Plant Type", company.plant_type])
+    summary.append(["Account Status", company.status])
+    summary.append(["Paused At", company.paused_at])
+    summary.append(["Exported By", exported_by])
+    summary.append(["Generated At", datetime.now()])
+
+    summary.append([])
+    summary.append(["DATA GROUP", "TOTAL RECORDS"])
+
+    for sheet_name, columns, rows in datasets:
+        summary.append([sheet_name, len(rows)])
+
+    summary.column_dimensions["A"].width = 30
+    summary.column_dimensions["B"].width = 38
+
+    for cell in summary[1]:
+        cell.font = Font(bold=True, size=16, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor="1B222B")
+
+    for cell in summary[10]:
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor="1B222B")
+
+    for sheet_name, columns, rows in datasets:
+
+        sheet = workbook.create_sheet(
+            title=sheet_name[:31]
+        )
+
+        sheet.append(columns)
+
+        for row in rows:
+            sheet.append([
+                safe_excel_value(row.get(column))
+                for column in columns
+            ])
+
+        for cell in sheet[1]:
+            cell.font = Font(bold=True, color="FFFFFF")
+            cell.fill = PatternFill(
+                "solid",
+                fgColor="1B222B"
+            )
+            cell.alignment = Alignment(
+                horizontal="center",
+                vertical="center"
+            )
+
+        sheet.freeze_panes = "A2"
+
+        if sheet.max_row >= 2:
+            sheet.auto_filter.ref = sheet.dimensions
+
+        for index, column_cells in enumerate(sheet.columns, 1):
+
+            max_length = 12
+
+            for cell in column_cells:
+                value = cell.value
+
+                if value is not None:
+                    max_length = max(
+                        max_length,
+                        len(str(value))
+                    )
+
+                cell.alignment = Alignment(
+                    vertical="center",
+                    wrap_text=True
+                )
+
+            sheet.column_dimensions[
+                get_column_letter(index)
+            ].width = min(max_length + 2, 35)
+
+    buffer = BytesIO()
+    workbook.save(buffer)
+    buffer.seek(0)
+
+    return buffer.getvalue()
+
+
+def pdf_export_text(value):
+
+    if value is None:
+        return ""
+
+    if hasattr(value, "strftime"):
+        value = value.strftime("%d-%m-%Y %H:%M:%S")
+
+    value = str(value)
+
+    # Built-in PDF fonts have limited Unicode support.
+    # The Excel workbook retains the original full text.
+    value = value.encode(
+        "latin-1",
+        "replace"
+    ).decode("latin-1")
+
+    return escape(value)
+
+
+def create_company_pdf(company, datasets, exported_by):
+
+    buffer = BytesIO()
+
+    document = SimpleDocTemplate(
+        buffer,
+        pagesize=landscape(A4),
+        rightMargin=22,
+        leftMargin=22,
+        topMargin=28,
+        bottomMargin=28
+    )
+
+    styles = getSampleStyleSheet()
+
+    cell_style = ParagraphStyle(
+        "CrusherOSExportCell",
+        parent=styles["BodyText"],
+        fontName="Helvetica",
+        fontSize=6,
+        leading=7
+    )
+
+    header_style = ParagraphStyle(
+        "CrusherOSExportHeader",
+        parent=cell_style,
+        fontName="Helvetica-Bold",
+        textColor=colors.white
+    )
+
+    story = []
+
+    story.append(
+        Paragraph(
+            "CRUSHEROS - COMPLETE COMPANY ACCOUNT EXPORT",
+            styles["Title"]
+        )
+    )
+
+    story.append(Spacer(1, 12))
+
+    company_details = [
+        ["Company ID", str(company.id)],
+        ["Company Name", pdf_export_text(company.name)],
+        ["Plant Type", pdf_export_text(company.plant_type)],
+        ["Account Status", pdf_export_text(company.status)],
+        [
+            "Paused At",
+            pdf_export_text(company.paused_at)
+        ],
+        [
+            "Generated At",
+            datetime.now().strftime("%d-%m-%Y %H:%M")
+        ],
+        ["Exported By", pdf_export_text(exported_by)]
+    ]
+
+    story.append(
+        Table(
+            company_details,
+            colWidths=[130, document.width - 130]
+        )
+    )
+
+    story.append(Spacer(1, 18))
+    story.append(
+        Paragraph("Company Data Summary", styles["Heading2"])
+    )
+
+    count_table = [
+        [
+            Paragraph("Data Group", header_style),
+            Paragraph("Records", header_style)
+        ]
+    ]
+
+    for sheet_name, columns, rows in datasets:
+        count_table.append([
+            Paragraph(
+                pdf_export_text(sheet_name),
+                cell_style
+            ),
+            Paragraph(str(len(rows)), cell_style)
+        ])
+
+    table = Table(
+        count_table,
+        colWidths=[
+            document.width * 0.72,
+            document.width * 0.28
+        ],
+        repeatRows=1
+    )
+
+    table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1b222b")),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [
+            colors.white,
+            colors.HexColor("#edf2f7")
+        ]),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("PADDING", (0, 0), (-1, -1), 5)
+    ]))
+
+    story.append(table)
+    story.append(Spacer(1, 18))
+
+    data_by_name = {
+        name: rows for name, columns, rows in datasets
+    }
+
+    billing_rows = data_by_name.get("Billing", [])
+    expense_rows = data_by_name.get("Expenses", [])
+    invoice_payment_rows = data_by_name.get(
+        "InvoicePayments", []
+    )
+    party_payment_rows = data_by_name.get(
+        "PartyPayments", []
+    )
+
+    total_billed = sum(
+        float(row.get("grand_total") or 0)
+        for row in billing_rows
+    )
+
+    total_expenses = sum(
+        float(row.get("amount") or 0)
+        for row in expense_rows
+    )
+
+    total_invoice_payments = sum(
+        float(row.get("amount") or 0)
+        for row in invoice_payment_rows
+    )
+
+    total_party_payments = sum(
+        float(row.get("amount") or 0)
+        for row in party_payment_rows
+    )
+
+    story.append(
+        Paragraph("Financial Summary (INR)", styles["Heading2"])
+    )
+
+    financial_rows = [
+        ["Metric", "Amount"],
+        ["Total Invoiced", f"{total_billed:,.2f}"],
+        ["Recorded Expenses", f"{total_expenses:,.2f}"],
+        [
+            "Invoice Payments",
+            f"{total_invoice_payments:,.2f}"
+        ],
+        [
+            "Party Payments",
+            f"{total_party_payments:,.2f}"
+        ]
+    ]
+
+    financial_table = Table(
+        financial_rows,
+        colWidths=[
+            document.width * 0.65,
+            document.width * 0.35
+        ]
+    )
+
+    financial_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1b222b")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+        ("PADDING", (0, 0), (-1, -1), 6)
+    ]))
+
+    story.append(financial_table)
+    story.append(Spacer(1, 20))
+
+    pdf_columns = {
+        "Company": [
+            "id", "name", "plant_type", "status",
+            "paused_at", "created_at"
+        ],
+        "Users": [
+            "id", "full_name", "email", "phone", "role"
+        ],
+        "PasswordResetRequests": [
+            "id", "user_id", "status",
+            "requested_at", "reviewed_at"
+        ],
+        "Weighments": [
+            "id", "created_at", "vehicle_number",
+            "party_name", "material", "net_weight"
+        ],
+        "GateExits": [
+            "id", "weighment_id", "user_id", "exited_at"
+        ],
+        "Deliveries": [
+            "id", "weighment_id", "destination",
+            "receiver_name", "receiver_phone",
+            "status", "verified_at"
+        ],
+        "Billing": [
+            "id", "invoice_number", "challan_number",
+            "created_at", "grand_total",
+            "amount_paid", "payment_status"
+        ],
+        "InvoicePayments": [
+            "id", "billing_id", "amount",
+            "payment_method", "reference_number",
+            "created_at"
+        ],
+        "Expenses": [
+            "id", "expense_date", "category",
+            "description", "amount", "payment_method"
+        ],
+        "Vehicles": [
+            "id", "vehicle_number", "vehicle_type",
+            "owner_name", "phone"
+        ],
+        "InventoryMaterials": [
+            "id", "material_name",
+            "opening_stock_mt", "created_at"
+        ],
+        "StockMovements": [
+            "id", "material_id", "movement_type",
+            "quantity_mt", "notes", "created_at"
+        ],
+        "InventoryStockSettings": [
+            "id", "material_id", "min_stock_mt"
+        ],
+        "Notifications": [
+            "id", "notification_type", "title",
+            "message", "is_read", "created_at"
+        ],
+        "Parties": [
+            "id", "name", "phone",
+            "gst_number", "credit_limit", "opening_balance"
+        ],
+        "PartyPayments": [
+            "id", "party_id", "amount",
+            "notes", "created_at", "user_id"
+        ]
+    }
+
+    for sheet_name, columns, rows in datasets:
+
+        story.append(
+            Paragraph(
+                escape(sheet_name),
+                styles["Heading2"]
+            )
+        )
+
+        selected_columns = [
+            column
+            for column in pdf_columns.get(sheet_name, columns)
+            if column in columns
+        ]
+
+        if not rows:
+            story.append(
+                Paragraph("No records.", styles["Normal"])
+            )
+            story.append(Spacer(1, 10))
+            continue
+
+        table_data = [[
+            Paragraph(
+                escape(column.replace("_", " ").title()),
+                header_style
+            )
+            for column in selected_columns
+        ]]
+
+        for row in rows:
+            table_data.append([
+                Paragraph(
+                    pdf_export_text(row.get(column)),
+                    cell_style
+                )
+                for column in selected_columns
+            ])
+
+        column_width = document.width / len(selected_columns)
+
+        record_table = Table(
+            table_data,
+            colWidths=[column_width] * len(selected_columns),
+            repeatRows=1,
+            splitByRow=1
+        )
+
+        record_table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1b222b")),
+            ("GRID", (0, 0), (-1, -1), 0.35, colors.grey),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [
+                colors.white,
+                colors.HexColor("#edf2f7")
+            ]),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("PADDING", (0, 0), (-1, -1), 4)
+        ]))
+
+        story.append(record_table)
+        story.append(Spacer(1, 14))
+
+    document.build(story)
+
+    buffer.seek(0)
+    return buffer.getvalue()
+
+
+def create_company_zip(company, pdf_data, excel_data):
+
+    buffer = BytesIO()
+    included_photos = set()
+
+    upload_root = os.path.abspath(UPLOAD_FOLDER)
+
+    with zipfile.ZipFile(
+        buffer,
+        "w",
+        compression=zipfile.ZIP_DEFLATED
+    ) as archive:
+
+        archive.writestr(
+            "company_account.pdf",
+            pdf_data
+        )
+
+        archive.writestr(
+            "company_account.xlsx",
+            excel_data
+        )
+
+        records = Weighment.query.filter_by(
+            company_id=company.id
+        ).all()
+
+        for record in records:
+
+            filename = os.path.basename(
+                record.vehicle_photo or ""
+            )
+
+            if not filename or filename in included_photos:
+                continue
+
+            source_path = os.path.abspath(
+                os.path.join(UPLOAD_FOLDER, filename)
+            )
+
+            try:
+                safe_path = (
+                    os.path.commonpath([
+                        upload_root,
+                        source_path
+                    ]) == upload_root
+                )
+            except ValueError:
+                safe_path = False
+
+            if safe_path and os.path.isfile(source_path):
+
+                archive.write(
+                    source_path,
+                    f"vehicle_photos/{filename}"
+                )
+
+                included_photos.add(filename)
+
+        readme = (
+            "CRUSHEROS COMPANY ACCOUNT EXPORT\n"
+            f"Company: {company.name}\n"
+            f"Company ID: {company.id}\n"
+            f"Generated: {datetime.now()}\n\n"
+            "Included files:\n"
+            "- company_account.pdf\n"
+            "- company_account.xlsx\n"
+            "- vehicle_photos/ (available uploaded photos)\n\n"
+            "Security:\n"
+            "Password hashes, OTP hashes and password-reset tokens "
+            "are excluded.\n"
+        )
+
+        archive.writestr("README.txt", readme)
+
+    buffer.seek(0)
+    return buffer
+
+
+@app.route(
+    "/platform/companies/<int:company_id>/export/<string:export_format>"
+)
+@login_required
+def platform_export_company(company_id, export_format):
+
+    access = platform_owner_required()
+
+    if access:
+        return access
+
+    export_format = export_format.lower()
+
+    if export_format not in ("pdf", "excel", "zip"):
+        flash("Unsupported company export format.", "error")
+        return redirect(url_for("platform_dashboard"))
+
+    company = Company.query.get_or_404(company_id)
+
+    if company.status != "paused":
+        flash(
+            "Only paused company accounts can be exported.",
+            "error"
+        )
+        return redirect(url_for("platform_dashboard"))
+
+    try:
+        datasets = collect_company_export_data(company)
+
+        safe_name = (
+            secure_filename(company.name)
+            or f"company_{company.id}"
+        )
+
+        filename_base = (
+            f"CrusherOS_{safe_name}_Account_"
+            f"{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+        )
+
+        if export_format == "excel":
+
+            data = create_company_excel(
+                company,
+                datasets,
+                current_user.email
+            )
+
+            app.logger.info(
+                "Company Excel export generated for company ID %s.",
+                company.id
+            )
+
+            return send_file(
+                BytesIO(data),
+                mimetype=(
+                    "application/vnd.openxmlformats-officedocument."
+                    "spreadsheetml.sheet"
+                ),
+                as_attachment=True,
+                download_name=filename_base + ".xlsx"
+            )
+
+        pdf_data = create_company_pdf(
+            company,
+            datasets,
+            current_user.email
+        )
+
+        if export_format == "pdf":
+
+            app.logger.info(
+                "Company PDF export generated for company ID %s.",
+                company.id
+            )
+
+            return send_file(
+                BytesIO(pdf_data),
+                mimetype="application/pdf",
+                as_attachment=True,
+                download_name=filename_base + ".pdf"
+            )
+
+        excel_data = create_company_excel(
+            company,
+            datasets,
+            current_user.email
+        )
+
+        archive = create_company_zip(
+            company,
+            pdf_data,
+            excel_data
+        )
+
+        app.logger.info(
+            "Complete company ZIP export generated for company ID %s.",
+            company.id
+        )
+
+        return send_file(
+            archive,
+            mimetype="application/zip",
+            as_attachment=True,
+            download_name=filename_base + ".zip"
+        )
+
+    except Exception:
+        app.logger.exception(
+            "Company account export failed for company ID %s.",
+            company_id
+        )
+
+        flash(
+            "Company export failed. Please check the application log.",
+            "error"
+        )
+
+        return redirect(url_for("platform_dashboard"))
 
 if __name__ == "__main__":
 

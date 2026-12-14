@@ -139,6 +139,10 @@ th{color:var(--muted)}
     <a href="{{ url_for('billing') }}" class="nav-link">🧾 Billing & Challan</a>
     {% endif %}
 
+    {% if current_user.role == "owner" %}
+    <a href="{{ url_for('recycle_bin') }}" class="nav-link">♻️ Recycle Bin</a>
+    {% endif %}
+
     <div class="nav-title">Operations</div>
 
     {% if has_permission('inventory') %}
@@ -243,7 +247,12 @@ th{color:var(--muted)}
     View Reports
 </a>
 {% endif %}
-
+{% if current_user.is_platform_owner and current_user.email|lower|trim == "sahildesai42375@gmail.com" %}
+<a href="{{ url_for('platform_create_company') }}" class="action-btn">
+    <span>🏢</span>
+    Create Company Account
+</a>
+{% endif %}
 </section>
 
 {% if has_permission('inventory') %}

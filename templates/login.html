@@ -75,11 +75,6 @@ button:hover {
     background: #fbbf24;
 }
 
-a {
-    color: #f59e0b;
-    text-decoration: none;
-}
-
 .message {
     padding: 12px;
     margin-bottom: 12px;
@@ -140,12 +135,12 @@ a {
             LOGIN TO CRUSHEROS
         </button>
 
-    </form>
+      </form>
 
-    <p style="text-align:center;color:#9ca3af;margin-top:25px;">
-        New plant?
-        <a href="{{ url_for('register') }}">
-            Register your company
+    <p style="text-align:right; margin-top:15px;">
+        <a href="{{ url_for('password_reset_request_page') }}"
+           style="color:#f59e0b; text-decoration:none; font-size:13px;">
+            Forgot Password?
         </a>
     </p>
 

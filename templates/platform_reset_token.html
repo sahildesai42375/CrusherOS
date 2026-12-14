@@ -1,0 +1,91 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CrusherOS | Reset Approval</title>
+<style>
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: #101419;
+    color: #f3f4f6;
+    font-family: Arial, sans-serif;
+}
+.card {
+    width: 100%;
+    max-width: 550px;
+    padding: 28px;
+    background: #1b222b;
+    border: 1px solid #303945;
+    border-radius: 12px;
+}
+h1 { color: #f59e0b; }
+p { color: #9ca3af; line-height: 1.5; }
+.token {
+    padding: 15px;
+    margin: 18px 0;
+    background: #101419;
+    border: 1px solid #f59e0b;
+    border-radius: 7px;
+    overflow-wrap: anywhere;
+    color: #f59e0b;
+    font-family: monospace;
+}
+button, a {
+    display: inline-block;
+    padding: 12px 17px;
+    border: none;
+    border-radius: 7px;
+    background: #f59e0b;
+    color: #101419;
+    text-decoration: none;
+    font-weight: bold;
+    cursor: pointer;
+}
+.warning { color: #fbbf24; }
+</style>
+</head>
+<body>
+<div class="card">
+    <h1>CrusherOS</h1>
+    <h2>Password Reset Approved</h2>
+
+    <p><strong>User:</strong> {{ reset_user.full_name }}</p>
+    <p><strong>Email:</strong> {{ reset_user.email }}</p>
+    <p><strong>Company:</strong> {{ reset_request.company.name }}</p>
+
+    <p class="warning">
+        This one-time token is shown only once. Share it securely with the account owner.
+        Do not post it publicly or send it in this chat.
+    </p>
+
+    <div class="token" id="resetToken">{{ token }}</div>
+
+    <button type="button" onclick="copyToken()">COPY TOKEN</button>
+
+    <p>
+        <a href="{{ url_for('platform_dashboard') }}">
+            BACK TO PLATFORM
+        </a>
+    </p>
+</div>
+
+<script>
+function copyToken() {
+    const token = document.getElementById("resetToken").innerText;
+    navigator.clipboard.writeText(token).then(function () {
+        alert("Token copied.");
+    }).catch(function () {
+        alert("Copy failed. Select and copy the token manually.");
+    });
+}
+</script>
+</body>
+</html>

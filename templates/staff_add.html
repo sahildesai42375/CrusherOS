@@ -66,6 +66,12 @@ button {
 }
 
 button:hover { background:#d97706; }
+
+.hint {
+    font-size:12px;
+    color:#9ca3af;
+    margin-top:6px;
+}
 </style>
 </head>
 
@@ -93,6 +99,13 @@ button:hover { background:#d97706; }
                name="email"
                maxlength="150"
                required>
+
+        <label>Employee WhatsApp Number</label>
+        <input type="tel"
+               name="phone"
+               maxlength="20"
+               placeholder="Example: +919876543210">
+        <div class="hint">Include country code for WhatsApp notifications. Optional.</div>
 
         <label>Login Password</label>
         <input type="password"

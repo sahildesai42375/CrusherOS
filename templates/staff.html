@@ -17,10 +17,9 @@ body {
     font-family:Arial,sans-serif;
 }
 
-.container { max-width:1100px; margin:auto; }
+.container { max-width:1200px; margin:auto; }
 
 h1 { color:#f59e0b; margin-bottom:10px; }
-
 .muted { color:#9ca3af; }
 
 .top {
@@ -40,6 +39,8 @@ h1 { color:#f59e0b; margin-bottom:10px; }
     text-decoration:none;
     font-weight:bold;
     border-radius:7px;
+    border:0;
+    cursor:pointer;
 }
 
 .panel {
@@ -52,7 +53,7 @@ h1 { color:#f59e0b; margin-bottom:10px; }
 
 table {
     width:100%;
-    min-width:650px;
+    min-width:900px;
     border-collapse:collapse;
 }
 
@@ -76,6 +77,38 @@ th { color:#f59e0b; }
 
 .owner { color:#22c55e; }
 
+.phone { color:#d1d5db; }
+
+.preference-form {
+    display:flex;
+    align-items:center;
+    gap:10px;
+    flex-wrap:wrap;
+}
+
+.preference-form label {
+    display:flex;
+    align-items:center;
+    gap:7px;
+    font-size:13px;
+}
+
+.preference-form input {
+    accent-color:#f59e0b;
+    width:17px;
+    height:17px;
+}
+
+.save-btn {
+    padding:7px 11px;
+    background:#f59e0b;
+    color:#101419;
+    border:0;
+    border-radius:5px;
+    font-weight:bold;
+    cursor:pointer;
+}
+
 @media(max-width:600px) {
     body { padding:15px; }
 }
@@ -83,11 +116,10 @@ th { color:#f59e0b; }
 </head>
 
 <body>
-
 <div class="container">
 
     <h1>👥 Staff Management</h1>
-    <p class="muted">Manage employees and their system roles.</p>
+    <p class="muted">Manage employees, roles and WhatsApp notifications.</p>
 
     <div class="top">
         <a href="{{ url_for('dashboard') }}" class="btn">
@@ -103,24 +135,30 @@ th { color:#f59e0b; }
 
         <h3 style="margin-bottom:18px;">Company Users</h3>
 
-        <table>
+        <p class="muted">
+            Enable delivery updates only for people who have agreed
+            to receive CrusherOS WhatsApp messages.
+        </p>
 
+        <table>
             <thead>
                 <tr>
                     <th>Employee ID</th>
                     <th>Full Name</th>
                     <th>Email</th>
                     <th>Role</th>
+                    <th>WhatsApp Number</th>
+                    <th>Delivery Updates</th>
                 </tr>
             </thead>
 
             <tbody>
-
             {% for member in staff_members %}
                 <tr>
                     <td>#{{ member.id }}</td>
                     <td>{{ member.full_name }}</td>
                     <td>{{ member.email }}</td>
+
                     <td>
                         {% if member.role == "owner" %}
                             <span class="role owner">Owner</span>
@@ -128,22 +166,50 @@ th { color:#f59e0b; }
                             <span class="role">{{ member.role }}</span>
                         {% endif %}
                     </td>
+
+                    <td class="phone">
+                        {{ member.phone or "Not added" }}
+                    </td>
+
+                    <td>
+                        <form class="preference-form"
+                              method="POST"
+                              action="{{ url_for(
+                                  'update_staff_whatsapp_notifications',
+                                  user_id=member.id
+                              ) }}">
+
+                            <input type="hidden"
+                                   name="csrf_token"
+                                   value="{{ csrf_token() }}">
+
+                            <label>
+                                <input type="checkbox"
+                                       name="enabled"
+                                       value="1"
+                                       {% if member.whatsapp_notifications %}
+                                       checked
+                                       {% endif %}>
+                                Enabled
+                            </label>
+
+                            <button type="submit" class="save-btn">
+                                Save
+                            </button>
+                        </form>
+                    </td>
                 </tr>
             {% else %}
                 <tr>
-                    <td colspan="4" class="muted">
-                        No staff accounts found.
+                    <td colspan="6" class="muted">
+                        No company users found.
                     </td>
                 </tr>
             {% endfor %}
-
             </tbody>
-
         </table>
 
     </div>
-
 </div>
-
 </body>
 </html>

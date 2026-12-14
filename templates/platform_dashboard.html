@@ -1,0 +1,346 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CrusherOS | Platform Owner</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    padding: 25px;
+    background: #101419;
+    color: #f3f4f6;
+    font-family: Arial, sans-serif;
+}
+
+.container {
+    max-width: 1150px;
+    margin: 25px auto;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+h1 { color: #f59e0b; margin: 0; }
+
+.subtitle { color: #9ca3af; }
+
+.card {
+    background: #1b222b;
+    border: 1px solid #303945;
+    border-radius: 12px;
+    padding: 22px;
+    margin-bottom: 20px;
+}
+
+.button {
+    display: inline-block;
+    padding: 12px 17px;
+    border-radius: 7px;
+    background: #f59e0b;
+    color: #101419;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+.secondary {
+    background: #303945;
+    color: white;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th, td {
+    padding: 14px;
+    text-align: left;
+    border-bottom: 1px solid #303945;
+}
+
+th { color: #f59e0b; }
+
+td { color: #e5e7eb; }
+
+.table-wrap { overflow-x: auto; }
+.status-label {
+    display: inline-block;
+    padding: 5px 10px;
+    border-radius: 5px;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.status-active {
+    background: #14532d;
+    color: #bbf7d0;
+}
+
+.status-paused {
+    background: #713f12;
+    color: #fde68a;
+}
+
+.status-deleted {
+    background: #7f1d1d;
+    color: #fecaca;
+}
+
+.account-action-form {
+    display: inline-block;
+    margin: 3px;
+}
+
+.account-action-button {
+    padding: 8px 11px;
+    border: none;
+    border-radius: 5px;
+    background: #f59e0b;
+    color: #101419;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.account-action-button.danger {
+    background: #dc2626;
+    color: white;
+}
+
+.account-action-button.restore {
+    background: #15803d;
+    color: white;
+}
+
+.empty {
+    color: #9ca3af;
+    padding: 20px 0;
+}
+.company-row {
+    background: #101419;
+    border: 1px solid #303945;
+    border-radius: 8px;
+    padding: 15px;
+    margin: 15px 0;
+}
+
+.company-row form {
+    display: inline-block;
+    margin: 5px 8px 5px 0;
+}
+
+.company-row button {
+    padding: 9px 16px;
+    border: none;
+    border-radius: 6px;
+    background: #f59e0b;
+    color: #101419;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.company-row form:last-of-type button {
+    background: #dc2626;
+    color: white;
+}
+@media(max-width:650px) {
+    body { padding: 12px; }
+    th, td { padding: 10px; font-size: 13px; }
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+    <div class="header">
+        <div>
+            <h1>CrusherOS Platform</h1>
+            <p class="subtitle">Platform Owner Control Center</p>
+        </div>
+
+        <div>
+            <a class="button" href="{{ url_for('platform_create_company') }}">
+                + CREATE COMPANY
+            </a>
+
+            <a class="button secondary" href="{{ url_for('dashboard') }}">
+                MY PLANT
+            </a>
+            <a class="button secondary" href="{{ url_for('recycle_bin') }}">
+                ♻ RECYCLE BIN
+            </a>
+        </div>
+    </div>
+
+    <div class="card">
+    <h2>Registered Companies</h2>
+    <p class="subtitle">
+        Manage company accounts and their initial owners.
+    </p>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Company</th>
+                    <th>Plant Type</th>
+                    <th>Owner</th>
+                    <th>Total Users</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+            {% for row in company_rows %}
+                <tr>
+                    <td>{{ row.company.id }}</td>
+                    <td>{{ row.company.name }}</td>
+                    <td>{{ row.company.plant_type }}</td>
+                    <td>
+                        {{ row.owner.full_name if row.owner else "Not assigned" }}
+                    </td>
+                    <td>{{ row.user_count }}</td>
+
+                    <td>
+                        {% if row.company.status == "active" %}
+                            <span class="status-label status-active">ACTIVE</span>
+                        {% elif row.company.status == "paused" %}
+                            <span class="status-label status-paused">PAUSED</span>
+                        {% elif row.company.status == "deleted" %}
+                            <span class="status-label status-deleted">DELETED</span>
+                        {% else %}
+                            UNKNOWN
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if row.company.id != current_user.company_id %}
+
+                            {% if row.company.status == "active" %}
+
+    <form class="account-action-form" method="POST"
+          action="{{ url_for('platform_pause_company', company_id=row.company.id) }}"
+          onsubmit="return confirm('Pause this company?');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="account-action-button" type="submit">PAUSE</button>
+    </form>
+
+    <form class="account-action-form" method="POST"
+          action="{{ url_for('platform_delete_company', company_id=row.company.id) }}"
+          onsubmit="return confirm('Move this company to Deleted Companies?');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="account-action-button danger" type="submit">DELETE</button>
+    </form>
+
+{% elif row.company.status == "paused" %}
+
+    <form class="account-action-form" method="POST"
+          action="{{ url_for('platform_resume_company', company_id=row.company.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="account-action-button" type="submit">RESUME</button>
+    </form>
+
+    <form class="account-action-form" method="POST"
+          action="{{ url_for('platform_delete_company', company_id=row.company.id) }}"
+          onsubmit="return confirm('Move this company to Deleted Companies?');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="account-action-button danger" type="submit">DELETE</button>
+    </form>
+
+    <div style="margin-top:10px;">
+
+        <a class="button secondary"
+           style="display:inline-block;padding:9px 11px;margin:3px;"
+           href="{{ url_for('platform_export_company', company_id=row.company.id, export_format='pdf') }}">
+            PDF EXPORT
+        </a>
+
+        <a class="button secondary"
+           style="display:inline-block;padding:9px 11px;margin:3px;"
+           href="{{ url_for('platform_export_company', company_id=row.company.id, export_format='excel') }}">
+            EXCEL EXPORT
+        </a>
+
+        <a class="button secondary"
+           style="display:inline-block;padding:9px 11px;margin:3px;"
+           href="{{ url_for('platform_export_company', company_id=row.company.id, export_format='zip') }}">
+            COMPLETE ACCOUNT ZIP
+        </a>
+
+    </div>
+
+{% elif row.company.status == "deleted" %}
+
+    <form class="account-action-form" method="POST"
+          action="{{ url_for('platform_restore_company', company_id=row.company.id) }}"
+          onsubmit="return confirm('Restore this company?');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="account-action-button restore" type="submit">RESTORE</button>
+    </form>
+
+{% endif %}
+
+                        {% else %}
+                            <span class="subtitle">Protected account</span>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% else %}
+                <tr>
+                    <td colspan="7" class="empty">No companies found.</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+    {% if reset_requests %}
+        {% for item in reset_requests %}
+            <div class="company-row">
+                <p><strong>User:</strong> {{ item.user.full_name }}</p>
+                <p><strong>Email:</strong> {{ item.user.email }}</p>
+                <p><strong>Company:</strong> {{ item.company.name }}</p>
+                <p><strong>Requested:</strong> {{ item.requested_at.strftime('%d-%m-%Y %I:%M %p') }}</p>
+
+                <form method="POST"
+                      action="{{ url_for('approve_password_reset', request_id=item.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit">Approve</button>
+                </form>
+
+                <form method="POST"
+                      action="{{ url_for('reject_password_reset', request_id=item.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit">Reject</button>
+                </form>
+            </div>
+            <hr>
+        {% endfor %}
+    {% else %}
+        <p>No pending password reset requests.</p>
+    {% endif %}
+</div>
+    <form method="POST" action="{{ url_for('logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button secondary" type="submit">
+            LOGOUT
+        </button>
+    </form>
+
+</div>
+</body>
+</html>

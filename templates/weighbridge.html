@@ -510,59 +510,57 @@ td {
 
                         <td>{{ "%.2f"|format(item.tare_weight) }}</td>
 
-                        <td style="color:#4ade80;font-weight:bold;">
-                            {{ "%.2f"|format(item.net_weight) }}
-                        </td>
+                      <td style="color:#4ade80;font-weight:bold;">
+    {{ "%.2f"|format(item.net_weight) }}
+</td>
+
 <td>
     <a
         class="slip-link"
-.gate-link {
-    display: inline-block;
-    background: #16a34a;
-    color: white;
-    padding: 8px 12px;
-    margin-top: 5px;
-    border-radius: 5px;
-    text-decoration: none;
-    font-weight: bold;
-    white-space: nowrap;
-}
+        href="{{ url_for('weighment_slip', record_id=item.id) }}"
+        target="_blank"
+    >
+        PRINT SLIP
+    </a>
 
+    <a
+        class="gate-link"
+        href="{{ url_for('gate_pass', record_id=item.id) }}"
+        target="_blank"
+    >
+        GATE PASS
+    </a>
 
-                        <td>
-                            <a
-                                class="slip-link"
-                                href="{{ url_for('weighment_slip', record_id=item.id) }}"
-                                target="_blank"
-                            >
-                                PRINT SLIP
-                            </a>
+    <a
+        class="gate-link"
+        href="{{ url_for('create_delivery', weighment_id=item.id) }}"
+    >
+        CREATE DELIVERY
+    </a>
 
-                            <a
-                                class="gate-link"
-                                href="{{ url_for('gate_pass', record_id=item.id) }}"
-                                target="_blank"
-                            >
-                                GATE PASS
-                            </a>
+    <a
+        class="gate-link"
+        href="{{ url_for('create_invoice', weighment_id=item.id) }}"
+    >
+        CREATE INVOICE
+    </a>
+</td>
+{% if current_user.role == "owner" %}
+<form method="POST"
+      action="{{ url_for('delete_weighment', record_id=item.id) }}"
+      onsubmit="return confirm('Move this weighbridge slip to Recycle Bin? Linked invoices and deliveries will be preserved.');"
+      style="margin-top:8px;">
 
-                            <a
-                                class="gate-link"
-                                href="{{ url_for('create_delivery', weighment_id=item.id) }}"
-                            >
-                                🚚 CREATE DELIVERY
-                            </a>
+    <input type="hidden"
+           name="csrf_token"
+           value="{{ csrf_token() }}">
 
-                            <a
-                                class="gate-link"
-                                href="{{ url_for('create_invoice', weighment_id=item.id) }}"
-                            >
-                                🧾 CREATE INVOICE
-                            </a>
-                        </td>
-
-
-
+    <button type="submit"
+            style="background:#dc2626;color:white;padding:8px 12px;border:0;border-radius:5px;font-weight:bold;cursor:pointer;">
+        DELETE SLIP
+    </button>
+</form>
+{% endif %}
                     </tr>
 
                     {% else %}

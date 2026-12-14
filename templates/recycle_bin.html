@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CrusherOS | Recycle Bin</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    padding: 25px;
+    background: #101419;
+    color: #f3f4f6;
+    font-family: Arial, sans-serif;
+}
+
+.container {
+    max-width: 1200px;
+    margin: 25px auto;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+h1 { color: #f59e0b; }
+
+.subtitle { color: #9ca3af; }
+
+.card {
+    background: #1b222b;
+    border: 1px solid #303945;
+    border-radius: 12px;
+    padding: 22px;
+    margin-bottom: 20px;
+}
+
+.table-wrap { overflow-x: auto; }
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 850px;
+}
+
+th, td {
+    padding: 13px;
+    text-align: left;
+    border-bottom: 1px solid #303945;
+}
+
+th { color: #f59e0b; }
+
+td { color: #e5e7eb; }
+
+.button {
+    display: inline-block;
+    padding: 10px 15px;
+    border: 0;
+    border-radius: 6px;
+    background: #15803d;
+    color: white;
+    font-weight: bold;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.secondary {
+    background: #303945;
+}
+
+.empty {
+    padding: 30px;
+    text-align: center;
+    color: #9ca3af;
+}
+
+.amount { white-space: nowrap; }
+
+form { margin: 0; }
+
+@media(max-width:650px) {
+    body { padding: 12px; }
+    .card { padding: 14px; }
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+    <div class="header">
+        <div>
+            <h1>CrusherOS Recycle Bin</h1>
+
+            {% if platform_owner %}
+                <p class="subtitle">Platform Owner — All Companies</p>
+            {% else %}
+                <p class="subtitle">
+                    Company Owner — {{ current_user.company.name }}
+                </p>
+            {% endif %}
+        </div>
+
+        {% if platform_owner %}
+            <a class="button secondary"
+               href="{{ url_for('platform_dashboard') }}">
+                PLATFORM DASHBOARD
+            </a>
+        {% else %}
+            <a class="button secondary"
+               href="{{ url_for('dashboard') }}">
+                DASHBOARD
+            </a>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <h2>Deleted Expense Records</h2>
+
+        <p class="subtitle">
+            These expenses are hidden from normal business screens.
+            Restoring an expense returns it to the active expense list.
+        </p>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        {% if platform_owner %}
+                            <th>Company</th>
+                        {% endif %}
+                        <th>Category</th>
+                        <th>Description</th>
+                        <th>Amount</th>
+                        <th>Expense Date</th>
+                        <th>Deleted By</th>
+                        <th>Deleted At</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                {% for expense, company, deleted_user in deleted_expenses %}
+                    <tr>
+                        <td>#{{ expense.id }}</td>
+
+                        {% if platform_owner %}
+                            <td>{{ company.name }}</td>
+                        {% endif %}
+
+                        <td>{{ expense.category }}</td>
+                        <td>{{ expense.description }}</td>
+
+                        <td class="amount">
+                            ₹{{ "%.2f"|format(expense.amount) }}
+                        </td>
+
+                        <td>
+                            {{ expense.expense_date.strftime('%d-%m-%Y') }}
+                        </td>
+
+                        <td>
+                            {{ deleted_user.full_name if deleted_user else "Unknown user" }}
+                        </td>
+
+                        <td>
+                            {{ expense.deleted_at.strftime('%d-%m-%Y %I:%M %p') if expense.deleted_at else "N/A" }}
+                        </td>
+
+                        <td>
+                            <form method="POST"
+                                  action="{{ url_for('restore_expense', expense_id=expense.id) }}"
+                                  onsubmit="return confirm('Restore this expense?');">
+
+                                <input type="hidden"
+                                       name="csrf_token"
+                                       value="{{ csrf_token() }}">
+
+                                <button class="button" type="submit">
+                                    RESTORE
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="{{ 9 if platform_owner else 8 }}"
+                            class="empty">
+                            Recycle Bin is empty.
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    <!-- DELETED WEIGHBRIDGE RECORDS -->
+
+    <div class="card">
+        <h2>Deleted Weighbridge Records</h2>
+
+        <p class="subtitle">
+            Deleted weighbridge slips are retained with their linked
+            invoices, deliveries, payments and gate-exit records.
+        </p>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+
+                        {% if platform_owner %}
+                            <th>Company</th>
+                        {% endif %}
+
+                        <th>Date</th>
+                        <th>Vehicle</th>
+                        <th>Party</th>
+                        <th>Material</th>
+                        <th>Net KG</th>
+                        <th>Deleted By</th>
+                        <th>Deleted At</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                {% for record, company, deleted_user in deleted_weighments %}
+                    <tr>
+                        <td>#{{ record.id }}</td>
+
+                        {% if platform_owner %}
+                            <td>{{ company.name }}</td>
+                        {% endif %}
+
+                        <td>
+                            {{ record.created_at.strftime('%d-%m-%Y') }}
+                        </td>
+
+                        <td>{{ record.vehicle_number }}</td>
+                        <td>{{ record.party_name }}</td>
+                        <td>{{ record.material }}</td>
+
+                        <td class="amount">
+                            {{ "%.2f"|format(record.net_weight) }}
+                        </td>
+
+                        <td>
+                            {{ deleted_user.full_name if deleted_user else "Unknown user" }}
+                        </td>
+
+                        <td>
+                            {{ record.deleted_at.strftime('%d-%m-%Y %I:%M %p') if record.deleted_at else "N/A" }}
+                        </td>
+
+                        <td>
+                            <form method="POST"
+                                  action="{{ url_for('restore_weighment', record_id=record.id) }}"
+                                  onsubmit="return confirm('Restore this weighbridge slip?');">
+
+                                <input type="hidden"
+                                       name="csrf_token"
+                                       value="{{ csrf_token() }}">
+
+                                <button class="button" type="submit">
+                                    RESTORE
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+
+                {% else %}
+                    <tr>
+                        <td colspan="{{ 10 if platform_owner else 9 }}"
+                            class="empty">
+                            No deleted weighbridge records.
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    </div>
+
+</div>
+</body>
+</html>

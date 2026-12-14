@@ -33,3 +33,5 @@ gate_pass_verify_phase12_backup.html
 templates/billing (2).html
 # Old template backups
 templates/*_backup.html
+# Local recovery backups - never upload to Git
+/backups/
