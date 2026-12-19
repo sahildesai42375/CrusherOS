@@ -14,6 +14,7 @@ import secrets
 import zipfile
 from datetime import datetime, timedelta
 from werkzeug.utils import secure_filename
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from flask import (
     Flask, render_template, redirect, url_for,
@@ -59,6 +60,11 @@ from werkzeug.security import (
 # ==================================
 
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(
+    app.wsgi_app,
+    x_for=1,
+    x_proto=1
+)
 
 
 @app.context_processor
