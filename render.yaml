@@ -1,9 +1,28 @@
-
 services:
   - type: web
-    name: crusheros
+    name: crusheros-singapore
     runtime: python
     plan: free
+    region: singapore
+    branch: crusheros-singapore-storage
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn app:app
     healthCheckPath: /health
+    autoDeployTrigger: off
+    envVars:
+      - key: CRUSHEROS_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: AWS_ENDPOINT_URL_S3
+        value: https://br-icy-pine-bihni4g9.storage.c-5.ap-southeast-1.aws.neon.tech
+      - key: AWS_REGION
+        value: ap-southeast-1
+      - key: NEON_STORAGE_BUCKET
+        value: crusheros-vehicle-photos

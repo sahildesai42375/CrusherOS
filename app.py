@@ -1,4 +1,7 @@
 import os
+import mimetypes
+import boto3
+from botocore.config import Config
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -11,11 +14,12 @@ import secrets
 import zipfile
 from datetime import datetime, timedelta
 from werkzeug.utils import secure_filename
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from flask import (
     Flask, render_template, redirect, url_for,
     request, flash, jsonify, send_from_directory,
-    send_file
+    send_file, abort
 )
 from io import BytesIO
 from PIL import Image, UnidentifiedImageError
@@ -56,6 +60,11 @@ from werkzeug.security import (
 # ==================================
 
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(
+    app.wsgi_app,
+    x_for=1,
+    x_proto=1
+)
 
 
 @app.context_processor
@@ -181,6 +190,56 @@ def send_whatsapp_template(phone_number, template_name, components=None):
 
 UPLOAD_FOLDER = os.path.join(app.root_path, "uploads")
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+# Neon Object Storage settings. When these credentials are absent, the app
+# keeps using local uploads (for the existing Oregon deployment).
+NEON_STORAGE_BUCKET = os.environ.get(
+    "NEON_STORAGE_BUCKET",
+    "crusheros-vehicle-photos"
+).strip()
+
+
+def get_object_storage_client():
+    storage_keys = (
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_ENDPOINT_URL_S3",
+        "AWS_REGION"
+    )
+    storage_values = {
+        key: os.environ.get(key, "").strip()
+        for key in storage_keys
+    }
+
+    configured_values = [
+        bool(value) for value in storage_values.values()
+    ]
+
+    if not any(configured_values):
+        return None
+
+    if not all(configured_values):
+        missing = [
+            key for key, value in storage_values.items()
+            if not value
+        ]
+        raise RuntimeError(
+            "Neon Object Storage configuration is incomplete: "
+            + ", ".join(missing)
+        )
+
+    if not NEON_STORAGE_BUCKET:
+        raise RuntimeError("NEON_STORAGE_BUCKET must not be empty.")
+
+    return boto3.client(
+        "s3",
+        endpoint_url=storage_values["AWS_ENDPOINT_URL_S3"],
+        aws_access_key_id=storage_values["AWS_ACCESS_KEY_ID"],
+        aws_secret_access_key=storage_values["AWS_SECRET_ACCESS_KEY"],
+        region_name=storage_values["AWS_REGION"],
+        config=Config(s3={"addressing_style": "path"})
+    )
+
 
 ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
 
@@ -1772,19 +1831,51 @@ def weighbridge():
 
         extension = safe_original_name.rsplit(".", 1)[1].lower()
         filename = f"{uuid.uuid4().hex}.{extension}"
-        photo_path = os.path.join(UPLOAD_FOLDER, filename)
-
         net_weight = round(gross_weight - tare_weight, 2)
 
-        # Save photo and weighment
+        photo_storage = None
+        photo_object_key = None
+        photo_path = None
+        photo_reference = filename
+
+        # Save the photo to private Neon Object Storage when configured.
+        # Otherwise retain local storage for the existing deployment.
         try:
-            photo.save(photo_path)
+            photo_storage = get_object_storage_client()
+
+            if photo_storage:
+                photo_object_key = (
+                    f"companies/{current_user.company_id}/"
+                    f"vehicle_photos/{filename}"
+                )
+
+                photo.stream.seek(0)
+                photo_storage.upload_fileobj(
+                    photo.stream,
+                    NEON_STORAGE_BUCKET,
+                    photo_object_key,
+                    ExtraArgs={
+                        "ContentType": (
+                            mimetypes.guess_type(filename)[0]
+                            or "application/octet-stream"
+                        )
+                    }
+                )
+                photo.stream.seek(0)
+                photo_reference = photo_object_key
+
+            else:
+                photo_path = os.path.join(
+                    UPLOAD_FOLDER,
+                    filename
+                )
+                photo.save(photo_path)
 
             record = Weighment(
                 company_id=current_user.company_id,
                 user_id=current_user.id,
                 vehicle_number=vehicle.vehicle_number,
-                vehicle_photo=filename,
+                vehicle_photo=photo_reference,
                 party_name=party.name,
                 material=material.material_name,
                 gross_weight=gross_weight,
@@ -1803,7 +1894,18 @@ def weighbridge():
         except Exception:
             db.session.rollback()
 
-            if os.path.exists(photo_path):
+            if photo_storage and photo_object_key:
+                try:
+                    photo_storage.delete_object(
+                        Bucket=NEON_STORAGE_BUCKET,
+                        Key=photo_object_key
+                    )
+                except Exception:
+                    app.logger.exception(
+                        "Could not remove failed object-storage upload"
+                    )
+
+            if photo_path and os.path.exists(photo_path):
                 try:
                     os.remove(photo_path)
                 except OSError:
@@ -3361,18 +3463,62 @@ def reports():
 # PROTECTED VEHICLE PHOTO
 # ==================================
 
-@app.route("/uploads/<filename>")
+@app.route("/uploads/<path:filename>")
 @login_required
 def uploaded_file(filename):
 
+    # Resolve the database record first. This keeps photo access scoped to
+    # the authenticated user's company, including private object-storage keys.
     record = Weighment.query.filter_by(
         vehicle_photo=filename,
         company_id=current_user.company_id
     ).first_or_404()
 
+    if "/" in record.vehicle_photo:
+        storage = get_object_storage_client()
+
+        if not storage:
+            app.logger.error(
+                "Object storage is not configured for photo record %s.",
+                record.id
+            )
+            abort(503)
+
+        try:
+            stored_object = storage.get_object(
+                Bucket=NEON_STORAGE_BUCKET,
+                Key=record.vehicle_photo
+            )
+            photo_bytes = stored_object["Body"].read()
+
+            return send_file(
+                BytesIO(photo_bytes),
+                mimetype=(
+                    stored_object.get("ContentType")
+                    or mimetypes.guess_type(record.vehicle_photo)[0]
+                    or "application/octet-stream"
+                ),
+                download_name=os.path.basename(record.vehicle_photo),
+                max_age=0
+            )
+
+        except Exception:
+            app.logger.exception(
+                "Private vehicle photo retrieval failed for record %s.",
+                record.id
+            )
+            abort(404)
+
+    # Legacy local filenames are accepted only as simple file names.
+    local_filename = os.path.basename(record.vehicle_photo)
+
+    if not local_filename or local_filename != record.vehicle_photo:
+        abort(404)
+
     return send_from_directory(
         UPLOAD_FOLDER,
-        record.vehicle_photo
+        local_filename,
+        max_age=0
     )
 
 
@@ -5570,6 +5716,7 @@ def create_company_zip(company, pdf_data, excel_data):
     included_photos = set()
 
     upload_root = os.path.abspath(UPLOAD_FOLDER)
+    photo_storage = get_object_storage_client()
 
     with zipfile.ZipFile(
         buffer,
@@ -5593,13 +5740,44 @@ def create_company_zip(company, pdf_data, excel_data):
 
         for record in records:
 
-            filename = os.path.basename(
-                record.vehicle_photo or ""
-            )
+            photo_reference = (record.vehicle_photo or "").strip()
 
-            if not filename or filename in included_photos:
+            if not photo_reference or photo_reference in included_photos:
                 continue
 
+            filename = os.path.basename(photo_reference)
+
+            if "/" in photo_reference:
+                if not photo_storage:
+                    app.logger.error(
+                        "Object storage is not configured; photo skipped "
+                        "for weighment %s.",
+                        record.id
+                    )
+                    continue
+
+                try:
+                    stored_object = photo_storage.get_object(
+                        Bucket=NEON_STORAGE_BUCKET,
+                        Key=photo_reference
+                    )
+                    photo_bytes = stored_object["Body"].read()
+
+                    archive.writestr(
+                        f"vehicle_photos/{filename}",
+                        photo_bytes
+                    )
+                    included_photos.add(photo_reference)
+
+                except Exception:
+                    app.logger.exception(
+                        "Could not export private photo for weighment %s.",
+                        record.id
+                    )
+
+                continue
+
+            # Legacy local photo support for the existing Oregon deployment.
             source_path = os.path.abspath(
                 os.path.join(UPLOAD_FOLDER, filename)
             )
@@ -5615,13 +5793,11 @@ def create_company_zip(company, pdf_data, excel_data):
                 safe_path = False
 
             if safe_path and os.path.isfile(source_path):
-
                 archive.write(
                     source_path,
                     f"vehicle_photos/{filename}"
                 )
-
-                included_photos.add(filename)
+                included_photos.add(photo_reference)
 
         readme = (
             "CRUSHEROS COMPANY ACCOUNT EXPORT\n"
