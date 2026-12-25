@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101419">
+  <meta name="description" content="CrusherOS secure read-only plant management viewer">
+  <title>CrusherOS Viewer</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">C</span><span>CrusherOS <small>VIEWER</small></span></div>
+    <button id="logout" class="quiet hidden" type="button">Sign out</button>
+  </header>
+
+  <main>
+    <section id="login-panel" class="login-panel">
+      <div class="eyebrow">PLANT MANAGEMENT</div>
+      <h1>Welcome back</h1>
+      <p class="muted">Sign in to view your company's latest synced records.</p>
+      <form id="login-form">
+        <label>Email<input id="email" type="email" autocomplete="username" required></label>
+        <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+        <button class="primary" type="submit">CONTINUE</button>
+        <p id="login-error" class="error" role="alert"></p>
+      </form>
+    </section>
+
+    <section id="app-panel" class="hidden">
+      <div class="welcome-row">
+        <div><div class="eyebrow">OVERVIEW</div><h1 id="company-name">Your plant</h1><p id="sync-label" class="muted">Waiting for cloud sync status…</p></div>
+        <span class="readonly-badge">READ ONLY</span>
+      </div>
+      <div id="metrics" class="metrics">
+        <article class="metric"><span>Trips</span><strong id="trips">—</strong></article>
+        <article class="metric"><span>Net weight</span><strong id="tonnage">—</strong></article>
+        <article class="metric"><span>Sales</span><strong id="sales">—</strong></article>
+        <article class="metric"><span>Outstanding</span><strong id="outstanding">—</strong></article>
+      </div>
+      <section class="records">
+        <div class="section-head"><div><div class="eyebrow">RECORDS</div><h2>Find records</h2></div></div>
+        <div class="filters">
+          <input id="search" type="search" placeholder="Search vehicle, invoice, party…" aria-label="Search records">
+          <select id="record-type" aria-label="Record type">
+            <option value="weighments">Weighments</option><option value="deliveries">Deliveries</option>
+            <option value="invoices">Invoices</option><option value="payments">Payments</option>
+            <option value="expenses">Expenses</option><option value="vehicles">Vehicles</option>
+            <option value="inventory">Inventory</option>
+          </select>
+          <button id="search-button" class="secondary" type="button">Search</button>
+        </div>
+        <div id="record-list" class="record-list"><div class="empty">Sign in and connect the viewer API to load records.</div></div>
+      </section>
+      <p class="footnote">This application is read-only. Changes must be made in the CrusherOS Windows desktop application.</p>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
